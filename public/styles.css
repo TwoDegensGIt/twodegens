@@ -1699,3 +1699,26 @@ body::before, .home::before {
   .burn-round { grid-template-columns: 70px minmax(0, 1fr) auto; }
   .burn-round .burn-when { display: none; }
 }
+
+/* Token logo studio */
+dialog.logo-lab { width:min(466px,calc(100vw - 24px));max-height:92dvh;padding:clamp(14px,3vw,22px);overflow-y:auto; }
+.logo-lab .modal-head{gap:12px}
+.logo-lab h2{font:22px var(--display, 'Archivo Black',sans-serif);letter-spacing:-.7px}
+#studioLeft{margin-left:auto;color:var(--accent-text);font-size:13px;font-weight:800}
+#studioClose{font-size:22px;padding:0;width:32px;height:32px}
+.studio-samples,#studioStickers{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
+.studio-samples{margin:20px 0}
+.studio-samples img{width:100%;border-radius:15px;border:2px solid var(--ink);box-shadow:0 4px var(--ink)}
+.studio-samples img:nth-child(odd){transform:rotate(-4deg)}
+.studio-samples img:nth-child(even){transform:rotate(3deg)}
+.logo-lab label,.logo-lab h3{display:block;font-size:14px;font-weight:800;margin:16px 0 8px}
+.logo-lab textarea{box-sizing:border-box;width:100%;resize:vertical;min-height:60px;padding:10px 12px;background:var(--well);color:var(--text);border:1px solid var(--line-3);border-radius:11px;font:inherit}
+.logo-lab .modal-sub{font-size:12px;margin:7px 0 12px}
+#studioDraw,#studioRemix{width:100%}
+#studioRemix{margin-top:9px}
+#studioStickers button{display:grid;justify-items:center;gap:3px;padding:6px 0;border-radius:11px;background:var(--line);color:var(--text-2);border:1px solid var(--line-2);text-transform:capitalize;font-size:12px}
+#studioStickers button:hover{background:var(--accent-soft);border-color:var(--accent-line)}
+#studioStickers svg{width:36px;height:36px}
+#studioNote{margin:12px 0 0}
+.set.logo .pick-grid.last-pair{grid-template-columns:repeat(2,minmax(0,124px))}
+@media(max-height:650px){.studio-samples{display:none}}

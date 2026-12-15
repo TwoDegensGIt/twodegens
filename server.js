@@ -33,7 +33,9 @@ import {
   SETTINGS_FIELDS, DEFAULT_SETTINGS, validate, describe, missingFields, looksRisky, publicConfig, launchLogos,
   charityFor,
 } from './lib/rules.js';
-import { generateLogo, generateBanner, coinPng } from './lib/logo.js';
+import { createLogoService, LogoError } from './lib/logo-api.js';
+import { renderLogos, publishLogo } from './lib/logo-finish.js';
+import { generateBanner, coinPng } from './lib/logo.js';
 import { issueNonce, verifySignIn, readToken, isAddress } from './lib/auth.js';
 import { newMintKeypair } from './lib/solana.js';
 import { submitOnce, launchOutcome } from './lib/confirmation.js';
@@ -185,6 +187,8 @@ function topUpLocal(address) {
 
 // Launched coins, newest first. Kept in the database (lib/db.js).
 const store = launchStore();
+const logoService = createLogoService({ db: sharedDb(), key: chain ? '' : process.env.OPENAI_API_KEY?.trim() });
+delete process.env.OPENAI_API_KEY;
 const launches = store.launches(500);
 
 // Every room by id: rooms still drafting (in memory only) and launched chats
@@ -504,7 +508,7 @@ function createRoom(a, b, mode = 'launch') {
     room,
     `You're matched with another dev. You have ${ROOM_MINUTES} minutes to agree on a coin.\n` +
       'No votes: tap a choice to tick it. It locks when you both tick the same one.\n' +
-      `Draw logos with /logo <idea>: you get ${LOGO_OPTIONS} to pick from. Name it with /coin Moon Dog $MDOG, or use any message as the name or ticker. /help lists everything.`,
+      `Each dev has ${LOGOS_PER_DEV} logo choices. ${logoService.enabled() ? 'Use /logo <idea> for custom art. Only the idea goes to OpenAI.' : 'Use /sticker planet for built-in art.'} Name it with /coin Moon Dog $MDOG, or use any message as the name or ticker. /help lists everything.`,
     { kind: 'welcome' },
   );
   // The launch settings start filled in: both devs tick them, or change them.
@@ -936,7 +940,9 @@ function agree(client, room, target) {
 
 const HELP = [
   'Tap a choice to tick it. It locks when you both tick the same one.',
-  `/logo <idea>: draw ${LOGO_OPTIONS} logos to pick from (${LOGOS_PER_DEV} drawings each)`,
+  '/logo <idea>: one custom illustration in up to four styles. 10 choices per dev per room. Up to 3 custom requests per wallet in 24 hours.',
+  '/remix: new styles for the latest illustration, without another AI request.',
+  '/sticker planet: built-in art. Try planet, dice, keys, trophy, shield, wallet, clock or chart.',
   `/banner <idea>: draw ${BANNER_OPTIONS} banners (${BANNERS_PER_DEV} drawings each, optional)`,
   '/coin Moon Dog $MDOG: name and ticker in one go',
   '/name, /ticker, /bio <text>: put one on the table',
@@ -977,11 +983,66 @@ const EXAMPLES = {
 };
 
 const DRAW = {
-  logo: { make: generateLogo, limit: LOGOS_PER_DEV, options: LOGO_OPTIONS, count: 'logos', example: '/logo a frog in a space helmet' },
+
   banner: { make: generateBanner, limit: BANNERS_PER_DEV, options: BANNER_OPTIONS, count: 'banners', example: '/banner neon swamp at night' },
 };
 
-// One drawing gives a few options side by side; each dev taps the one they like.
+const stickers = new Map(Object.entries({
+  planet:'orbit',dice:'dice',keys:'keys',trophy:'trophy',shield:'guard',wallet:'purse',clock:'watch',chart:'chart',
+}));
+let rendering = 0;
+async function drawLogo(client,room,cmd,idea) {
+  if (room.status !== 'drafting' || room.ended || draftFrozen(client,room)) return;
+  const seat = client.seat;
+  const used = room.logos[seat];
+  const count = Math.min(LOGO_OPTIONS, LOGOS_PER_DEV-used);
+  if (count <= 0) return privateBot(client,'You’ve used all 10 logos. Pick a design in chat.');
+  if (client.drawing) return privateBot(client,'Your previous drawing is still in progress.');
+  if (cmd === '/logo' && (!idea || idea.length>200 || looksRisky(idea)))
+    return privateBot(client,'Describe one subject in 200 characters or fewer. Leave out links and addresses.');
+  if (cmd === '/remix' && !room.art) return privateBot(client,'Create a logo first, then remix it.');
+  const stock = stickers.get(idea.toLowerCase());
+  if (cmd === '/sticker' && !stock)
+    return privateBot(client,'Choose /sticker followed by planet, dice, keys, trophy, shield, wallet, clock or chart.');
+  if (rendering >= 3) return privateBot(client,'The studio is busy. Please try again shortly.');
+  const active = () => client.room === room && client.seat === seat && !room.ended && !room.launching && room.status === 'drafting';
+  const left = () => send(client,{ t:'logosLeft',left:LOGOS_PER_DEV-room.logos[seat] });
+  client.drawing = true;
+  rendering++;
+  room.logos[seat]+=count;
+  left();
+  broadcast(room,{t:'drawing',from:seat,on:true,asset:'logo'});
+  let delivered=false;
+  try {
+    let art;
+    if (cmd === '/remix') art=room.art;
+    else if (cmd === '/sticker') {
+      art={bytes:await readFile(new URL('./lib/stickers/'+stock+'.png',import.meta.url)),idea,source:'Sticker'};
+    } else {
+      art={bytes:await logoService.generate(idea,client.wallet,active),idea,source:'Custom'};
+    }
+    if (!active()) return;
+    const start = cmd === '/remix' ? (art.next ?? 0) : used;
+    art.next=(start+count)%LOGOS_PER_DEV;
+    const images=await renderLogos(art.bytes,start,count);
+    if (!active()) return;
+    room.art=art;
+    addMessage(room,{from:seat,kind:'image',asset:'logo',images,text:art.idea,source:cmd==='/remix'?'Remix':art.source});
+    delivered=true;
+  } catch (err) {
+    if(active()) privateBot(client,err instanceof LogoError ? err.message : 'Could not finish that logo. Try /sticker planet.');
+  } finally {
+    rendering--;
+    client.drawing=false;
+    if (!delivered) {
+      room.logos[seat]-=count;
+      if(client.room===room)left();
+    }
+    if(!room.ended) broadcast(room,{t:'drawing',from:seat,on:false,asset:'logo'});
+  }
+}
+
+// Banners stay local and do not use the logo budget.
 async function draw(client, room, asset, prompt) {
   const { make, limit, options, count, example } = DRAW[asset];
   const seat = client.seat;
@@ -1039,7 +1100,7 @@ function onChat(client, room, data) {
     const arg = text.slice(cmd.length).trim();
     if (cmd === '/help') return privateBot(client, HELP);
     if (cmd === '/agree') return agree(client, room, target);
-    if (cmd === '/logo') return draw(client, room, 'logo', arg);
+    if (['/logo','/sticker','/remix'].includes(cmd)) return drawLogo(client, room, cmd, arg);
     if (cmd === '/banner') return draw(client, room, 'banner', arg);
     if (cmd === '/coin') {
       // "/coin Moon Dog $MDOG": the ticker is last, with a $ or in capitals.
@@ -1330,6 +1391,7 @@ function finishLaunch(room, record) {
   clearTimeout(room.launching?.timer);
   clearTimeout(room.keyTimer);
   clearTimeout(room.timer);
+  delete room.art;
   Object.assign(room, chat, { launching: null, keyDeadline: null });
   if (room.ended) {
     for (const seat of ['A', 'B']) room.conns[seat].clear();
@@ -1421,7 +1483,9 @@ function coinImage(id, part, src) {
   let png = coinImages.get(key);
   if (png === undefined) {
     try {
-      png = coinPng(src);
+      png = part === 'logo' && src?.startsWith('data:image/png;base64,')
+        ? publishLogo(fromDataUrl(src).body).catch(() => { coinImages.delete(key); return null; })
+        : coinPng(src);
     } catch (err) {
       console.error(`coin image ${key}:`, err.message);
       png = null;
@@ -1441,7 +1505,7 @@ function fromDataUrl(url) {
   return { type: m[1], body };
 }
 
-function serveMetadata(res, id, part) {
+async function serveMetadata(res, id, part) {
   const record = pendingMeta.get(id) ?? store.launch(id);
   if (!record) return json(res, { error: 'Not found' }, 404);
   if (!part) {
@@ -1450,7 +1514,7 @@ function serveMetadata(res, id, part) {
   }
   const src = part === 'logo' ? record.logo : record.banner;
   const headers = { 'cache-control': 'public, max-age=86400', 'access-control-allow-origin': '*' };
-  const png = coinImage(record.id, part, src);
+  const png = await coinImage(record.id, part, src);
   if (png) {
     res.writeHead(200, { ...headers, 'content-type': 'image/png', 'content-length': png.length });
     return res.end(png);
@@ -1829,6 +1893,7 @@ wss.on('connection', (ws) => {
     t: 'config',
     config: {
       ...publicConfig(!!chain),
+      customLogos: logoService.enabled(),
       duel: { stakes: stakesOn() ? duel.STAKES : [0], roundSeconds: duel.ROUND_SECONDS, depositSeconds: duel.DEPOSIT_SECONDS },
       platform: feeInfo(),
       chain: CHAIN_INFO,

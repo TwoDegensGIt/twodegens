@@ -54,6 +54,28 @@ Both players have 60 seconds to commit and a further 15 seconds to reveal. Missi
 
 Only SOL pairs are supported. Mainnet charity options require verified routing IDs. The local simulator can show sample recipients.
 
+## Logo studio
+
+Each developer has ten choices per room. A set offers four styles, then four, then two.
+One `/logo` prompt uses one paid illustration. The server renders the backgrounds,
+highlights and framing locally. Use `/remix` on the last design or `/sticker planet`
+for options without API charges. Both people must select the same tile.
+The 320px chat tile is exported locally as a 1000px PNG for token metadata.
+Existing SVGs still use the legacy renderer. Banners stay local.
+
+Custom generation uses the server-only `OPENAI_API_KEY` and is disabled on the
+local test chain. Use a dedicated project key with Images and Moderations access.
+Never include the key in client settings, the repository or logs. Only the art brief
+is sent for generation. The prompt and returned image also go to OpenAI for moderation.
+The brief appears in the shared room. Keep personal or sensitive data out of it.
+
+The paid path allows three attempts per wallet in a rolling 24 hours. SQLite stores
+a hashed wallet identifier, timestamp and estimated usage. The shared estimate stops
+accepting requests when a further $0.06 reservation would exceed $4.60. Reservations
+with uncertain outcomes stay charged to the estimate. There is no automatic refill.
+Check the OpenAI usage dashboard for actual charges. Other uses of the key, loss of
+the database, and changes to provider prices are outside this guard.
+
 ## Scope of this release
 
 The public build defaults to the local chain, disables market lookups by default and uses fixture wallet addresses and initials for third-party logos. Operator credentials, production data, service configuration and the operator CLI are excluded. The published source alone cannot establish which revision a hosted service runs.

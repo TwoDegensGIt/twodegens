@@ -50,7 +50,7 @@ const state = {
   launchTx: null, // the transaction for this dev's wallet to sign
   walletBusy: false,
   launched: null,
-  logosLeft: 3,
+  logosLeft: 10,
   skipArmed: false,
   skipTimer: null,
   typingUntil: 0,
@@ -246,11 +246,14 @@ function handle(data) {
       break;
     case 'drawing':
       state.drawing[data.from === state.you ? 'me' : 'them'] = data.on ? data.asset || 'logo' : false;
+      renderComposer();
       renderTyping();
       break;
     case 'logosLeft':
       state.logosLeft = data.left;
       $('logosLeft').textContent = data.left;
+      renderComposer();
+      renderDraft();
       break;
     case 'bannersLeft':
       state.bannersLeft = data.left;
@@ -321,7 +324,9 @@ function renderComposer() {
   const live = state.phase === 'room' && state.status !== 'closed';
   input.disabled = !live;
   input.placeholder = state.status === 'closed' ? 'This chat is closed' : 'Say something… (/help)';
-  $('logoBtn').disabled = !live;
+  $('logoBtn').disabled = !live || !state.logosLeft || !!state.drawing.me;
+  $('logoBtn').title = state.logosLeft + ' logo choices left in this room';
+  if ((!live || state.launched) && $('logoStudio').open) $('logoStudio').close();
   $('logoBtn').hidden = MODE !== 'launch' || !!state.launched; // the logo is set for good
   $('duelBtn').hidden = MODE !== 'duel';
   $('duelBtn').disabled = !live;
@@ -493,6 +498,7 @@ function welcomeCard() {
     button.append(botIcon(icon), el('span', null, label), el('code', null, command.split(' ')[0]));
     button.onclick = () => {
       if (!drafting() || input.disabled) return;
+      if (command === '/logo ') return openStudio();
       if (input.value.trim() && input.value !== pendingShortcut?.command) {
         hint.textContent = 'Finish or clear your current message first.';
         pendingShortcut = { hint, prompt };
@@ -768,7 +774,8 @@ function imageSet(m) {
     tile.onclick = () => drafting() && send({ t: 'pick', msgId: m.id, index: i });
     grid.append(tile);
   });
-  node.append(grid, el('div', 'caption', m.text), el('div', 'set-hint'));
+  if (asset === 'logo' && imgs.length===2) grid.classList.add('last-pair');
+  node.append(grid, el('div', 'caption', m.source ? m.source+' · '+m.text : m.text), el('div', 'set-hint'));
   paintSet(node, m);
   return node;
 }
@@ -1035,16 +1042,38 @@ input.addEventListener('input', () => {
   }
 });
 
-$('logoBtn').onclick = () => {
-  const text = input.value.trim();
-  if (text && !text.startsWith('/')) {
-    send({ t: 'msg', text: `/logo ${text}`, replyTo: null });
-    input.value = '';
-    return;
-  }
-  input.value = '/logo ';
-  input.focus();
+function openStudio() {
+  if (!drafting() || state.drawing.me || !state.logosLeft) return;
+  const count = Math.min(state.config.logoOptions, state.logosLeft);
+  $('studioLeft').textContent = state.logosLeft+' / '+state.config.logosPerDev+' left';
+  $('studioForm').hidden = !state.config.customLogos;
+  $('studioRemix').hidden = ![...state.messages.values()].some(m => m.source && m.asset === 'logo');
+  $('studioDraw').textContent = 'Create '+count+' styles';
+  $('studioNote').textContent = 'Each set uses '+count+' of your choices. Pick the same tile as your co-dev to lock your logo.';
+  $('studioIdea').value = input.value.startsWith('/logo ') ? input.value.slice(6,206) : '';
+  $('logoStudio').showModal();
+}
+function studioSend(text) {
+  $('logoStudio').close();
+  if (!drafting() || !state.logosLeft || state.drawing.me) return;
+  send({t:'msg',text,replyTo:null});
+  if (input.value.startsWith('/logo ')) input.value='';
+}
+for (const [name,icon] of Object.entries({planet:'orbit',dice:'dice',keys:'keys',trophy:'trophy',wallet:'purse',clock:'watch',shield:'guard',chart:'chart'})) {
+  const button=el('button','');
+  button.type='button';
+  button.append(botIcon(icon),document.createTextNode(name));
+  button.onclick=()=>studioSend('/sticker '+name);
+  $('studioStickers').append(button);
+}
+$('studioForm').onsubmit = e => {
+  e.preventDefault();
+  const idea=$('studioIdea').value.trim();
+  if (idea) studioSend('/logo '+idea);
 };
+$('studioClose').onclick=()=>$('logoStudio').close();
+$('studioRemix').onclick=()=>studioSend('/remix');
+$('logoBtn').onclick=openStudio;
 
 function renderTyping() {
   let text = '';
@@ -1506,6 +1535,7 @@ const PENCIL = '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="none" st
 
 function startDraw(asset) {
   $('panel').classList.remove('open');
+  if (asset === 'logo') return openStudio();
   input.value = `/${asset} `;
   input.focus();
 }
@@ -1544,6 +1574,7 @@ function fieldRow(f) {
     act.type = 'button';
     if (image) {
       act.textContent = 'Draw';
+      if (f === 'logo') act.disabled = !state.logosLeft || !!state.drawing.me;
       act.title = `Draw ${f === 'logo' ? cfg.logoOptions : cfg.bannerOptions} ${f}s to pick from`;
       act.onclick = () => startDraw(f);
     } else {

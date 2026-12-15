@@ -151,6 +151,25 @@ async function pair(mode) {
 
 const picks = (pred) => (d) => d.t === 'picks' && pred(d);
 
+test('logo choices are 4 + 4 + 2 per dev and independent of paid availability', async () => {
+  const {a,b} = await pair();
+  try {
+    a.say('/logo a frog');
+    await a.next(isMsg(m=>m.private && /unavailable/.test(m.text)));
+    for(const [command,count,left] of [['/sticker dice',4,6],['/remix',4,2],['/remix',2,0]]) {
+      a.say(command);
+      await a.next(d=>d.t==='logosLeft' && d.left===left);
+      const {msg}=await b.next(isMsg(m=>m.kind==='image'));
+      assert.equal(new Set(msg.images).size,count);
+    }
+    a.say('/remix');
+    await a.next(isMsg(m=>m.private && /all 10/.test(m.text)));
+    b.say('/sticker planet');
+    await b.next(d=>d.t==='logosLeft' && d.left===6);
+    await b.next(isMsg(m=>m.kind==='image' && m.text==='planet'));
+  } finally { a.ws.close(); b.ws.close(); }
+});
+
 test('two devs tick the same choices and launch with two keys', async () => {
   const { a, b, seatA, seatB } = await pair();
   assert.equal(seatA, 'A');
@@ -205,10 +224,10 @@ test('two devs tick the same choices and launch with two keys', async () => {
   await a.next(picks((d) => d.locked.description));
 
   // One drawing gives four logos to pick from. Tapping your pick again takes it back.
-  b.say('/logo a cat astronaut');
+  b.say('/sticker planet');
   const img = (await a.next(isMsg((m) => m.kind === 'image'))).msg;
   assert.equal(img.images.length, 4);
-  assert.match(img.images[0], /^data:image\/svg\+xml;base64,/);
+  assert.match(img.images[0], /^data:image\/png;base64,/);
   a.send({ t: 'pick', msgId: img.id, index: 2 });
   await a.next(picks((d) => d.picks.logo[seatA]?.i === 2));
   b.send({ t: 'pick', msgId: img.id, index: 1 });
@@ -328,12 +347,13 @@ test('two devs tick the same choices and launch with two keys', async () => {
   assert.equal(meta.name, 'Moon Cats');
   assert.equal(meta.symbol, 'MCAT');
   assert.equal(meta.image, `${base()}/c/${launch.id}/logo.png`);
-  // A PNG, 1000x1000 as pump.fun asks: it takes no SVG, and copies the
-  // image into its own store as soon as the coin exists.
+  // The selected tile stays small in chat and is exported locally at 1000px.
   const logo = await fetch(meta.image);
   assert.equal(logo.headers.get('content-type'), 'image/png');
   const png = Buffer.from(await logo.arrayBuffer());
   assert.deepEqual(pngSize(png), { width: 1000, height: 1000 });
+  assert.equal(launch.logo, img.images[1]);
+  assert.deepEqual(pngSize(Buffer.from(launch.logo.split(',')[1], 'base64')), {width:320,height:320});
   const { pixels } = decodePng(png);
   const at = (x, y) => [...pixels.subarray((y * 1000 + x) * 4, (y * 1000 + x) * 4 + 3)].join();
   assert.notEqual(at(500, 480), at(20, 20), 'more than a flat fill');
@@ -441,7 +461,7 @@ async function launchQuick() {
   const coin = (await b.next(isMsg((m) => m.kind === 'offer' && m.group === 'coin'))).msg;
   assert.deepEqual(coin.values, { name: 'Chat Test', ticker: 'CHAT' });
   b.send({ t: 'pick', msgId: coin.id });
-  a.say('/logo a cat with a phone');
+  a.say('/sticker dice');
   const img = (await b.next(isMsg((m) => m.kind === 'image'), 8000)).msg;
   a.send({ t: 'pick', msgId: img.id, index: 0 });
   b.send({ t: 'pick', msgId: img.id, index: 0 });
