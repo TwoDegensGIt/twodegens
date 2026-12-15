@@ -105,6 +105,7 @@ nav.innerHTML = `
   </nav>
   <div class="nav-slot" id="navSlot"></div>
   <div class="nav-right">
+    <button id="passportBtn" type="button" aria-label="Passport" title="Passport"><img src="/passport.svg" alt=""><span>Passport</span></button>
     <a class="icon-btn" href="${X_URL}" target="_blank" rel="noopener" aria-label="TwoDegens on X">${ICONS.x}</a>
     <button class="icon-btn" id="themeBtn" type="button"></button>
     <div class="wallet-wrap">
@@ -130,6 +131,9 @@ if (page !== 'launch') {
 export function navSlot() {
   return $('navSlot');
 }
+const passportModule=()=>import('/passport.js');
+$('passportBtn').onclick=async()=> (await passportModule()).openPassport(requireWallet);
+window.addEventListener('td:passport',async e=>(await passportModule()).notifyPassport(e.detail));
 
 // ---------- Theme ----------
 

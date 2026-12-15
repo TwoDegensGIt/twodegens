@@ -216,6 +216,9 @@ function handle(data) {
     case 'msg':
       addMessage(data.msg);
       break;
+    case 'passport':
+      window.dispatchEvent(new CustomEvent('td:passport',{detail:data}));
+      break;
     case 'msgUpdate':
       duelUI.seen(data.msg);
       updateMessage(data.msg);

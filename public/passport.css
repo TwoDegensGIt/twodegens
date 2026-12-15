@@ -1,0 +1,95 @@
+#passportBtn,#ppShare,#ppExit,.pp-tabs button,.pp-grid button,#ppNotice{
+  border:0;display:inline-flex;align-items:center;justify-content:center;gap:6px;font:inherit;font-weight:750;cursor:pointer;color:inherit
+}
+#passportBtn{height:39px;padding:0 12px 0 6px;font-size:13px;border-radius:11px;background:var(--accent-soft);color:var(--accent-text);box-shadow:inset 0 0 0 1px var(--line-2)}
+#passportBtn img{width:31px;height:31px;transition:transform .18s}
+#passportBtn:hover img{transform:rotate(12deg) scale(1.12)}
+#ppNotice{position:fixed;right:16px;top:78px;z-index:105;background:var(--mint);color:var(--ink);padding:14px 18px;border:2px solid var(--ink);border-radius:14px;box-shadow:0 4px var(--ink);font-size:14px;max-width:90vw}
+dialog.passport{width:min(652px,calc(100vw - 24px));max-height:min(88dvh,850px);padding:0;border:2px solid var(--ink);border-radius:23px;box-shadow:0 6px 0 var(--ink),0 28px 100px #05051d90;overflow:hidden}
+.passport[open]{display:flex;flex-direction:column}
+.passport header{display:flex;align-items:center;gap:10px;padding:14px 20px;background:var(--raised);border-bottom:1px solid var(--line)}
+.passport header img{width:40px}
+.passport header h2{font:22px 'Archivo Black',sans-serif;letter-spacing:-1px}
+#ppExit,#ppShare{background:var(--well);color:var(--text);border:1px solid var(--line-2);border-radius:10px;font-size:13px;height:34px}
+#ppShare{margin-left:auto;padding:0 11px;color:var(--accent-text)}
+#ppExit{width:34px;font-size:20px}
+.pp-scroll{padding:18px 20px 24px;overflow:auto;overscroll-behavior:contain;scrollbar-width:thin}
+#ppError:empty{display:none}
+#ppSettings{padding:14px 16px;background:var(--surface);border:1px solid var(--line-2);border-radius:14px;margin-bottom:14px}
+#ppSettings label{font-weight:800;font-size:14px}
+#ppSettings div{display:flex;gap:10px;margin-top:8px}
+#ppSettings select{flex:1;min-width:0;border-radius:10px;background:var(--well);border:1px solid var(--line-3);color:var(--text);padding:8px}
+.pp-cover{display:flex;align-items:center;position:relative;overflow:hidden;background:radial-gradient(ellipse at 70% 50%,#5c45b2,#231c5a 85%);border-radius:16px;border:2px solid var(--ink);min-height:178px;color:#fff9e9}
+.pp-cover:before{content:'';position:absolute;inset:0;pointer-events:none;background:radial-gradient(#ffffff15 1px,transparent 1px) 0 0/8px 8px}
+.pp-cover>div{width:32%;padding-left:19px;position:relative}
+.pp-cover strong{font:46px/1 'Archivo Black',sans-serif;letter-spacing:-3px;color:var(--gold);display:block;white-space:nowrap}
+.pp-cover strong small{font:700 14px 'Geist Mono',monospace;color:#cec3ff;letter-spacing:0}
+.pp-cover span{font-size:15px;font-weight:800;display:block;margin:4px 0 18px}
+.pp-cover div>small{font-size:12px;color:#e1dcff}
+#ppMap{height:auto;aspect-ratio:366/156;position:relative;width:68%;padding:6px 10px 6px 0;fill:#aaa0ee;stroke:#392e78;stroke-width:.38;stroke-linejoin:round}
+#ppMap .lit{fill:var(--mint)}
+#ppMap circle{fill:var(--gold);stroke:var(--ink);stroke-width:.8}
+.passport progress{display:block;appearance:none;height:6px;border:0;width:100%;background:#8984cc45;border-radius:10px;overflow:hidden}
+.passport progress::-webkit-progress-bar{background:transparent}
+.passport progress::-webkit-progress-value{background:#71e7c5;border-radius:10px}
+.passport progress::-moz-progress-bar{background:#71e7c5}
+#ppProgress{margin-bottom:6px;width:90%}
+.pp-numbers,.pp-stats,.pp-quests{display:grid;gap:8px}
+.pp-numbers{grid-template-columns:repeat(4,1fr);margin:10px 0 15px}
+.pp-numbers div,.pp-stats div,.pp-quests article{background:var(--surface);border:1px solid var(--line-2);border-radius:13px;padding:12px}
+.pp-numbers div{text-align:center}
+.pp-numbers strong,.pp-stats strong{font:20px 'Archivo Black',sans-serif;display:block;letter-spacing:-.8px}
+.pp-numbers span,.pp-stats span,.pp-quests span{font-size:12px;color:var(--text-3);font-weight:550}
+.pp-tabs{display:flex;gap:5px;background:var(--well);padding:5px;border-radius:14px;position:sticky;top:-18px;z-index:1}
+.pp-tabs button{flex:1;background:none;font-size:14px;border-radius:10px;padding:10px 0}
+.pp-tabs [aria-pressed=true]{background:var(--gold);color:var(--ink)}
+.pp-tabs b{font:700 11px 'Geist Mono',monospace;padding:2px 5px;background:#8480bf33;border-radius:6px}
+.passport p{margin:12px 0;color:var(--text-3);font-size:13px;line-height:1.55}
+.pp-empty,.pp-stamp{display:flex;align-items:center;gap:8px;font-weight:700;font-size:13px}
+.pp-empty{padding:12px;border:1px dashed var(--line-3);border-radius:15px;justify-content:center;color:var(--text-2)}
+.pp-empty svg{width:36px;height:36px}
+.pp-recent{display:flex;overflow:auto;gap:8px;padding:3px 0 6px}
+.pp-stamp{background:var(--raised);white-space:nowrap;border-radius:10px;padding:8px 10px}
+.pp-flag{width:24px;height:18px;display:inline-block;border-radius:3px;background:url('/passport-flags.png') 0 0/1600% 1300%;box-shadow:0 0 0 1px #13152f30}
+.passport h3{margin:21px 0 9px;font-size:14px;font-weight:800;display:flex;align-items:center;justify-content:space-between;gap:8px}
+.passport h3 small{font:600 11px 'Geist Mono',monospace;color:var(--text-3)}
+.pp-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(39px,1fr));gap:6px}
+.pp-grid button{background:var(--well);border:1px dashed var(--line-2);border-radius:8px;height:34px;color:var(--text-4);font:600 12px 'Geist Mono',monospace}
+.pp-grid button:hover,.pp-grid .collected{border:1px solid var(--accent-line);background:var(--accent-soft);color:var(--text)}
+.pp-stats{grid-template-columns:repeat(2,1fr);margin-top:14px}
+.pp-quests{grid-template-columns:1fr 1fr}
+.pp-quests article{display:flex;align-items:center;gap:10px}
+.pp-quests article>div{flex:1;min-width:0}
+.pp-quests h4{margin:0 0 3px;font-size:14px;font-weight:820}
+.pp-quests svg{width:42px;height:42px;flex:none}
+.pp-quests footer{display:flex;align-items:center;gap:8px;margin-top:8px}
+.pp-quests b{font:600 11px 'Geist Mono',monospace;white-space:nowrap;color:var(--text-3)}
+.pp-quests .earned{border-color:#54c8a6;background:#47d4a819}
+.pp-quests .earned b{color:var(--accent-text)}
+@media(max-width:1190px){#passportBtn span{display:none}#passportBtn{width:36px;padding:0}.nav .brand{margin-right:5px}}
+@media(min-width:901px) and (max-width:1040px){[data-page=launch] .nav .brand span{display:none}}
+@media(max-width:860px){.nav-right>a.icon-btn{display:none}}
+@media(max-width:600px){
+ .pp-quests{grid-template-columns:1fr}
+ .pp-scroll{padding:12px}
+ .pp-tabs{top:-12px}
+ .passport header{padding:10px 12px;gap:6px}
+ .passport header img{width:30px}
+ .passport header h2{font-size:18px}
+ .pp-cover{display:block}
+ .pp-cover>div{width:auto;padding:10px 14px 0;display:grid;grid-template-columns:auto 1fr;column-gap:15px;align-items:center}
+ .pp-cover strong{font-size:30px;grid-row:span 2}
+ .pp-cover span{margin:0;font-size:13px}
+ #ppProgress{display:none}
+ #ppMap{display:block;width:98%;margin:auto;padding:6px;max-height:156px}
+ .pp-numbers{gap:4px}
+ .pp-numbers div{padding:8px 1px}
+ .pp-numbers span{font-size:10px}
+ .pp-tabs button{font-size:12px}
+ .pp-grid{grid-template-columns:repeat(auto-fill,minmax(34px,1fr))}
+ .nav .brand span{display:none}
+}
+@media(max-width:440px){[data-page=launch] #themeBtn{display:none}.nav-right{gap:4px}}
+@media(max-width:360px){#ppShare{font-size:11px;padding:0 6px}.passport header img{display:none}.pp-tabs b{font-size:9px}}
+
+

@@ -54,6 +54,17 @@ Both players have 60 seconds to commit and a further 15 seconds to reveal. Missi
 
 Only SOL pairs are supported. Mainnet charity options require verified routing IDs. The local simulator can show sample recipients.
 
+
+## Passport
+
+Open Passport from the header. Anyone can browse the map and quest list. Sign in to save progress. Country sharing is opt-in and self-declared. The server does not infer location from an IP address or GPS. Hiding a country prevents future sharing, without removing previously collected flags.
+
+Five ordinary chat messages from each participant qualify one live room. Bot replies and commands do not count. The first qualification credits the conversation and any shared flags. Streaks use UTC calendar days. Active time counts the gap between messages up to 90 seconds per gap. Completed free games count toward two optional game achievements.
+
+Progress starts with this release. The Passport tables contain aggregated stats, first-unlock dates, country choices, hashed wallet identifiers and event digests. They do not contain message bodies. There are 193 flags, five regional groups and 18 one-time badges. No token balances, payouts or creator fee diversions are attached to badges. Self-selected flags and wallet-based activity alone do not establish eligibility for financial rewards.
+
+See [map and flag notices](public/passport-notices.txt) and [atlas data](public/atlas.json).
+
 ## Logo studio
 
 Each developer has ten choices per room. A set offers four styles, then four, then two.

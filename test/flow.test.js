@@ -151,6 +151,29 @@ async function pair(mode) {
 
 const picks = (pred) => (d) => d.t === 'picks' && pred(d);
 
+test('Passport uses wallet authentication and counts two-way room messages once', async () => {
+  const {a,b}=await pair('duel');
+  try {
+    const api=(client,country)=>fetch(base()+'/api/passport',{
+      method:country===undefined?'GET':'POST',
+      headers:{authorization:'Bearer '+client.session.token,'content-type':'application/json'},
+      body:country===undefined?undefined:JSON.stringify({country}),
+    });
+    assert.equal((await fetch(base()+'/api/passport')).status,401);
+    assert.equal((await api(a,'XX')).status,400);
+    assert.equal((await api(a,'MX')).status,200);
+    for(let i=0;i<5;i++){a.say('hey '+i);b.say('hi '+i)}
+    await b.next(m=>m.t==='passport' && m.flag==='MX');
+    const mine=await (await api(a)).json();
+    const theirs=await (await api(b)).json();
+    assert.equal(mine.chats,1);
+    assert.equal(mine.sent,5);
+    assert.deepEqual(mine.flags,{});
+    assert.ok(theirs.flags.MX);
+    assert.equal(theirs.country,'');
+  } finally {a.ws.close();b.ws.close()}
+});
+
 test('logo choices are 4 + 4 + 2 per dev and independent of paid availability', async () => {
   const {a,b} = await pair();
   try {

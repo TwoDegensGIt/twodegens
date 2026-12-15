@@ -44,6 +44,7 @@ import * as market from './lib/market.js';
 import * as duel from './lib/duel.js';
 import { takeFee, toLamports, toSol, feeInfo, PLATFORM_WALLET, PLATFORM_FEE_BPS } from './lib/fees.js';
 import { sharedDb } from './lib/db.js';
+import { createPassport } from './lib/passport.js';
 import { createRpc, RpcError } from './lib/rpc.js';
 import { serializeTx, txId } from './lib/tx.js';
 import { prepareLaunch, checkSigned, createPumpState, pumpFixture, launchError, LAUNCH_TX_VERSION } from './lib/launch.js';
@@ -187,6 +188,16 @@ function topUpLocal(address) {
 
 // Launched coins, newest first. Kept in the database (lib/db.js).
 const store = launchStore();
+const passport = createPassport(sharedDb());
+function passportEvent(room,kind,value) {
+  try {
+    const updates = passport[kind](room,value);
+    for (const [seat,notice] of Object.entries(updates ?? {}))
+      sendSeat(room,seat,{t:'passport',...notice});
+  } catch (err) {
+    console.warn('Passport update failed',err.code ?? 'unknown');
+  }
+}
 const logoService = createLogoService({ db: sharedDb(), key: chain ? '' : process.env.OPENAI_API_KEY?.trim() });
 delete process.env.OPENAI_API_KEY;
 const launches = store.launches(500);
@@ -310,6 +321,16 @@ const server = http.createServer(async (req, res) => {
     }
   }
   if (pathname === '/api/burn') return burnApi(req, res);
+  if (pathname === '/api/passport/guide') return json(res,passport.guide());
+  if (pathname === '/api/passport') {
+    const wallet=bearer(req);
+    if (!wallet) return json(res,{error:'Connect your wallet first.'},401);
+    if (req.method==='GET') return json(res,passport.view(wallet));
+    if (req.method!=='POST') return json(res,{error:'Method not allowed'},405);
+    const body=await readJson(req);
+    const result=passport.choose(wallet,body?.country);
+    return result ? json(res,result) : json(res,{error:'Unknown country'},400);
+  }
   if (pathname === '/api/launches') return json(res, launches.slice(0, 100).map((l) => ({ ...l, ...launchLogos(l) })));
   // A coin's metadata, and its logo and banner: /c/<id>, /c/<id>/logo.png, /c/<id>/banner.png
   const meta = /^\/c\/([\w-]{1,16})(?:\/(logo|banner)(?:\.png)?)?$/.exec(pathname);
@@ -1130,6 +1151,7 @@ function onChat(client, room, data) {
     ...(drafting && { uses: useOptions(text) }),
     ...(chips.length && { suggest: chips }),
   });
+  passportEvent(room,'message',client.seat);
 }
 
 // ---------- Keys and launch ----------
@@ -1776,6 +1798,7 @@ function finish(room, round) {
   }
   settleEscrow(room, round, result.winner ? { winner: result.winner } : { refund: 'tie' });
   d.played += 1;
+  passportEvent(room,'round',round);
   d.active = null;
   d.secret = null;
   update(room, round);
