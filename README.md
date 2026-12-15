@@ -8,6 +8,12 @@
   <a href="LICENSE"><b>MIT</b></a>
 </p>
 
+<p align="center">
+  <strong>$2DEGENS · Solana mint address</strong><br>
+  <code>dEKSCYixoh514jkCQxjBemuaTpCwRBpUcGZatdEGENS</code><br>
+  <a href="https://solscan.io/token/dEKSCYixoh514jkCQxjBemuaTpCwRBpUcGZatdEGENS">Solscan</a> · <a href="https://twodegens.social/api/project-mint">Launch status</a>
+</p>
+
 # TwoDegens
 
 Two people meet in a private room on Solana. In **Launch**, they design a coin together and sign one pump.fun launch transaction. In **Chat & Duel** (18+), they can keep talking or play coin flip, dice or rock paper scissors.
