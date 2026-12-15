@@ -622,6 +622,8 @@ svg { width: 18px; height: 18px; display: block; flex: none; }
 .replybar span { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .replybar b { color: var(--accent-text); font-weight: 500; }
 .replybar button { border: 0; background: none; color: var(--text-4); padding: 2px; }
+.leavebar { display: none; padding: 0 4px 8px; color: var(--danger); font-size: 13px; }
+.leavebar.on { display: block; }
 .row { display: flex; align-items: center; gap: 8px; }
 .row input { flex: 1; min-width: 0; height: 44px; padding: 0 14px; border-radius: 10px; border: 1px solid var(--line-2); background: var(--bg-2); outline: none; font-size: 14.5px; }
 .row input:focus { border-color: var(--accent-line); }

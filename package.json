@@ -8,7 +8,7 @@
     "start": "node --disable-warning=ExperimentalWarning server.js",
     "dev": "node --disable-warning=ExperimentalWarning --watch server.js",
     "dev:local": "node --disable-warning=ExperimentalWarning --watch server.js --chain=local",
-    "test": "node --disable-warning=ExperimentalWarning --test --test-force-exit",
+    "test": "node --disable-warning=ExperimentalWarning --test test/*.test.js",
     "bot": "node scripts/bot.js",
     "seed": "node scripts/seed.js"
   },
@@ -17,6 +17,18 @@
   },
   "dependencies": {
     "@pump-fun/pump-sdk": "4.3.1",
+    "bigint-buffer": "file:lib/unsigned-integers",
     "ws": "^8.18.0"
+  },
+  "overrides": {
+    "toml": "5.0.1",
+    "jayson": {
+      ".": "5.1.0",
+      "ws": "8.23.2"
+    }
+  },
+  "optionalDependencies": {
+    "bufferutil": "4.2.0",
+    "utf-8-validate": "6.1.0"
   }
 }

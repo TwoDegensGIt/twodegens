@@ -172,8 +172,10 @@ export function createArena({ el, me, them, peer, sideOf, sol, games, closePanel
     if (!m.stake || !a.finished) return;
     const s = m.escrow?.settlement?.status;
     const type = m.result.winner ? 'Payout' : 'Refund';
+    const amount = a.status.querySelector('span');
+    if (amount && m.result.winner) amount.textContent = (s === 'paid' ? 'Winner’s share · ' : 'Estimated share · ') + sol(m.result.payout);
     const state = s === 'paid' ? 'confirmed' : !s || s === 'pending' ? 'pending' : 'unconfirmed · check chat';
-    a.payment.textContent = (m.result.fee ? sol(m.result.fee) + ' fee · ' : '') + type + ' ' + state;
+    a.payment.textContent = (s === 'paid' && m.result.fee ? sol(m.result.fee) + ' fee · ' : '') + type + ' ' + state;
   }
 
   function finish(a, m) {
@@ -183,7 +185,7 @@ export function createArena({ el, me, them, peer, sideOf, sol, games, closePanel
     const winner = a.seats.indexOf(r.winner);
     a.dialog.dataset.phase = 'finished';
     const title = winner < 0 ? 'Draw' : winner === 0 ? 'You win!' : peer + ' wins';
-    const detail = r.forfeit ? 'Won by forfeit' : m.game === 'flip' ? r.face
+    const detail = m.game === 'flip' ? r.face
       : a.seats.map(seat => m.game === 'dice' ? r.rolls[seat] : r.moves[seat]).join(' vs ');
     a.status.replaceChildren(el('small', '', detail), el('strong', '', title));
     if (m.stake) {
@@ -200,8 +202,8 @@ export function createArena({ el, me, them, peer, sideOf, sol, games, closePanel
     }
     a.players.forEach((p, i) => {
       const seat = a.seats[i];
-      p.querySelector('span').textContent = r.forfeit ? (seat === r.forfeit ? 'Forfeit' : 'Winner')
-        : m.game === 'flip' ? sideOf(m, seat) : m.game === 'dice' ? 'Rolled ' + r.rolls[seat] : r.moves[seat];
+      p.querySelector('span').textContent = m.game === 'flip' ? sideOf(m, seat)
+        : m.game === 'dice' ? 'Rolled ' + r.rolls[seat] : r.moves[seat];
     });
     showPayment(a);
     a.timer = setTimeout(close, 4400);
@@ -217,30 +219,26 @@ export function createArena({ el, me, them, peer, sideOf, sol, games, closePanel
       a.status.textContent = 'Result check failed. Review the round in chat.';
       return;
     }
-    const animate = !reduced.matches && !m.result.forfeit;
+    const animate = !reduced.matches;
     a.dialog.dataset.phase = 'rolling';
     a.status.textContent = { flip: 'Flipping…', dice: 'Rolling…', rps: 'Rock…' }[m.game];
-    if (!m.result.forfeit && m.game === 'rps') {
+    if (m.game === 'rps') {
       await a.stage.play(m.result, a.seats, a.status);
       if (current !== a) return;
-    } else if (!m.result.forfeit && a.stage) a.stage.play(m.result, a.seats);
+    } else if (a.stage) a.stage.play(m.result, a.seats);
     else if (animate) toss(a, m);
     if (animate && m.game !== 'rps') {
       await new Promise(resolve => setTimeout(resolve, a.stage ? 1680 : 1450));
       if (current !== a) return;
     }
-    if (m.game === 'rps' && !m.result.forfeit) {
+    if (m.game === 'rps') {
       a.players.forEach((player, i) => {
         const badge = player.querySelector('.arena-choice');
         badge.replaceChildren(moveArt(m.result.moves[a.seats[i]]));
         badge.classList.add('shown');
       });
     }
-    if (m.result.forfeit) {
-      a.stage?.dispose();
-      a.stage = null;
-      a.objects.replaceChildren(art('trophy'));
-    } else if (!a.stage) landFallback(a, m);
+    if (!a.stage) landFallback(a, m);
     a.timer = setTimeout(() => finish(a, m), animate ? 440 : 0);
   }
 

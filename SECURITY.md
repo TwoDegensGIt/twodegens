@@ -14,4 +14,4 @@ Never include recovery phrases, private keys, signed transactions, session cooki
 
 ## Dependencies
 
-This release is for review and local testing. It has not received an independent security audit. The release dependency scan reported high and moderate advisories in the pump SDK dependency tree. Run `npm audit --omit=dev` for the current report. Review SDK changes against the transaction fixtures before upgrading. Do not use this checkout to custody funds.
+This release is for review and local testing. It has not received an independent security audit. This release uses a local unsigned integer codec in place of the native bigint-buffer addon. It pins the TOML and JSON-RPC dependencies through npm overrides. Keep the lockfile and verify the dependency tree with npm ls --all. Run `npm audit --omit=dev` for the current report. Review SDK changes against the transaction fixtures before upgrading. Do not use this checkout to custody funds.

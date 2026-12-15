@@ -30,6 +30,7 @@
           <span>Replying to <b id="replyText"></b></span>
           <button type="button" id="replyCancel" aria-label="Cancel reply"><svg viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" d="M6 6l12 12M18 6L6 18"/></svg></button>
         </div>
+        <div class="leavebar" id="leavebar" role="status"></div>
         <div class="row">
           <button type="button" class="btn btn-outline skip" id="skipBtn">Skip<small>Esc</small></button>
           <input id="input" maxlength="500" placeholder="Say something… (/help)" aria-label="Message">
@@ -257,7 +258,7 @@
 
       <div class="block fair-block">
         <div class="label">Provably fair</div>
-        <p class="hint">Before you play, the server shows a fingerprint (sha256) of its secret seed, so it can't change it later. Then you each seal a seed of your own, and no seed is shown until both are sealed, so nobody can pick theirs after seeing another. Your browser checks the result by itself. Rock paper scissors throws are sealed the same way. Stakes wait in the round's own escrow address on-chain; the winner gets the pot minus a 1% TwoDegens fee, and a tie costs nothing.</p>
+        <p class="hint">Before you play, the server shows a fingerprint (sha256) of its secret seed, so it can't change it later. Then you each seal a seed of your own, and no seed is shown until both are sealed, so nobody can pick theirs after seeing another. Your browser checks the result by itself. Rock paper scissors throws are sealed the same way. Stakes wait in the round's own escrow address on-chain; the winner gets the pot minus a 1% TwoDegens fee, and a tie costs nothing. If someone leaves, or a seed or throw doesn't come in time, the round is called off and both stakes go back. Once a result is in, the winner is paid even if the other player has left.</p>
       </div>
     </aside>
   </div>

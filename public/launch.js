@@ -284,7 +284,7 @@ function handle(data) {
       refreshPicks(); // cards and tiles stop taking taps
       break;
     case 'ended':
-      if (!data.byYou) showEnded(data.reason);
+      if (!data.byYou) showEnded(data.reason, data.money);
       break;
   }
 }
@@ -330,7 +330,16 @@ function renderComposer() {
   $('skipBtn').disabled = state.phase !== 'room';
 }
 
-function showEnded(reason) {
+// Where this player's SOL is when a duel room closes mid-payout or mid-round.
+function moneyText(money) {
+  if (!money) return '';
+  const amount = solText(Math.round(money.sol * 1e9));
+  if (money.kind === 'win') return `Your ${amount} win is on its way to your wallet.`;
+  if (money.kind === 'tie') return `The last round was a tie: your ${amount} stake is on its way back to your wallet.`;
+  return `The round in play was called off: your ${amount} stake is on its way back to your wallet.`;
+}
+
+function showEnded(reason, money = null) {
   const texts = {
     timeout: ['Time is up', 'The room self-destructed before both keys were turned.'],
     skipped: [`${YOUR_PEER} skipped`, 'No hard feelings. Find someone new.'],
@@ -340,7 +349,7 @@ function showEnded(reason) {
   };
   const [title, text] = texts[reason] || ['The room closed', ''];
   $('endedTitle').textContent = title;
-  $('endedText').textContent = text;
+  $('endedText').textContent = [text, moneyText(money)].filter(Boolean).join(' ');
   const toChats = reason === 'missing';
   $('endedLink').textContent = toChats ? 'Your chats' : MODE === 'launch' ? 'Open the feed' : 'Home';
   $('endedLink').href = toChats ? '/chats' : MODE === 'launch' ? '/feed' : '/';
@@ -1053,7 +1062,11 @@ function disarmSkip() {
   const btn = $('skipBtn');
   btn.classList.remove('confirm');
   btn.firstChild.textContent = 'Skip';
+  $('leavebar').classList.remove('on');
 }
+
+// A staked round still being played, by its stake per player (0 if none).
+const stakeInPlay = () => (MODE === 'duel' && state.phase === 'room' ? duelUI.stakeInPlay() : 0);
 
 function pressSkip() {
   if (state.phase !== 'room' || state.launched) return;
@@ -1062,7 +1075,13 @@ function pressSkip() {
     const btn = $('skipBtn');
     btn.classList.add('confirm');
     btn.firstChild.textContent = 'Sure?';
-    state.skipTimer = setTimeout(disarmSkip, 2500);
+    // Leaving mid-round calls the round off: say what happens to the money.
+    const stake = stakeInPlay();
+    if (stake) {
+      $('leavebar').textContent = `A ${solText(Math.round(stake * 1e9))} round is in play. Leaving calls it off, and both stakes go back.`;
+      $('leavebar').classList.add('on');
+    }
+    state.skipTimer = setTimeout(disarmSkip, stake ? 6000 : 2500);
     return;
   }
   disarmSkip();
@@ -1072,6 +1091,14 @@ function pressSkip() {
 }
 
 $('skipBtn').onclick = pressSkip;
+
+// Closing the tab or leaving the page mid-round calls the round off: the
+// browser asks first.
+window.addEventListener('beforeunload', (e) => {
+  if (!stakeInPlay()) return;
+  e.preventDefault();
+  e.returnValue = '';
+});
 
 document.addEventListener('keydown', (e) => {
   if (e.key !== 'Escape' || document.querySelector('dialog[open]')) return;
@@ -1276,6 +1303,7 @@ function renderSettings() {
   $('feeSplit').classList.toggle('on', v.fees === 'split');
   $('feeHolders').classList.toggle('on', v.fees === 'holders');
   const charity = charityById(v.fees);
+  $('charityBtn').hidden = !state.config?.charities?.length;
   $('charityBtn').classList.toggle('on', !!charity);
   $('charityBtnText').textContent = charity ? charity.name : 'Choose a charity';
   $('charityBtnLogo').hidden = !charity;
@@ -1638,7 +1666,7 @@ function missing() {
 }
 
 // What one launch costs this dev, in words.
-const solText = (lamports) => `${(lamports / 1e9).toFixed(4).replace(/0+$/, '').replace(/\.$/, '')} SOL`;
+const solText = (lamports) => `${(lamports / 1e9).toFixed(9).replace(/0+$/, '').replace(/\.$/, '')} SOL`;
 function tokenText(raw) {
   const n = Number(BigInt(raw ?? 0) / 1000n) / 1000; // 6 decimals
   return n >= 1e6 ? `${(n / 1e6).toFixed(1)}M` : Math.round(n).toLocaleString();
@@ -1662,8 +1690,8 @@ async function signLaunch() {
   } catch (err) {
     let why = walletError(err);
     // A launch is a v1 transaction (it's too big for the older kinds).
-    if (signer && !signer.versions?.includes(1) && !/cancelled/.test(why)) {
-      why = "Your wallet can't sign v1 transactions yet, and a launch is one. Update it, or try Backpack.";
+    if (signer?.signTransaction && !signer.versions?.includes(1) && !/cancelled/.test(why)) {
+      why = "This wallet did not advertise v1 signing. Check for an update or try another wallet that supports v1.";
     }
     if (state.launchTx === job) send({ t: 'launchSign', error: why });
   } finally {
@@ -1692,11 +1720,11 @@ function renderKeys() {
     else if (l.stage === 'signing' && !iSigned) {
       const role = job?.role === 'creator' ? "You're the coin's creator (first key). " : '';
       note = state.walletBusy
-        ? `${role}Sign the launch in your wallet: you pay ${job ? solText(job.pays) : 'half'} and get ${job ? tokenText(job.tokens) : 'half the'} tokens. ${left ?? ''}s left.`
+        ? `${role}Sign the launch in your wallet: you pay ${job ? solText(job.pays) : 'half'} and get ${job ? tokenText(job.tokens) : 'half the'} tokens. ${job ? "Total platform fee: " + solText(job.fee ?? 0) + ". " : ""}${left ?? ''}s left.`
         : `Waiting for your wallet… ${left ?? ''}s left.`;
     } else if (l.stage === 'signing') note = `Signed. Waiting for your co-dev's wallet… ${left ?? ''}s left.`;
     else if (l.stage === 'sending') note = 'Both signed. Sending the launch…';
-    else note = 'Sent. Waiting for the network to confirm…';
+    else note = 'Checking the transaction on Solana. Do not retry while confirmation is pending.';
     $('keyNote').textContent = note;
     return;
   }
@@ -1706,7 +1734,7 @@ function renderKeys() {
   const secs = state.keyDeadline ? Math.max(0, Math.ceil((state.keyDeadline - Date.now()) / 1000)) : null;
   const bps = state.config?.platform?.bps ?? 100;
   const half = state.draft.buy
-    ? ` You each pay ${fmt(state.draft.buy / 2)} SOL plus half the rent and network fee; ${bps / 100}% of the dev buy goes to TwoDegens.`
+    ? ` You each pay ${fmt(state.draft.buy / 2)} SOL plus half the rent and network fee; up to ${bps / 100}% of the dev buy goes to TwoDegens.`
     : '';
   let note;
   if (state.phase !== 'room') note = 'Unlocks when everything is agreed.';

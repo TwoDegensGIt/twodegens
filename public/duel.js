@@ -82,11 +82,6 @@ async function check(m) {
   const r = m.result;
   if (!f || !r) return false;
   const sealOf = (seat) => (m.game === 'rps' ? sha256(`${f.moves[seat]}:${f.salts[seat]}`) : sha256(f.seeds[seat]));
-  if (r.forfeit) {
-    // Only the player who revealed has a seal to check.
-    const seat = other(r.forfeit);
-    return (await sealOf(seat)) === m.sealed[seat];
-  }
   if (m.game === 'rps') {
     for (const seat of ['A', 'B']) if ((await sha256(`${f.moves[seat]}:${f.salts[seat]}`)) !== m.sealed[seat]) return false;
     const beats = { rock: 'scissors', paper: 'rock', scissors: 'paper' };
@@ -248,12 +243,10 @@ export function createDuel({ state, send, el, $, tickMarks, peer, yourPeer, clos
 
   function resultText(m) {
     const r = m.result;
-    const pot = m.stake ? ` ${sol(r.payout ?? payout(m.stake))}` : '';
+    const pot = m.stake ? ` ${m.escrow?.settlement?.status === "paid" ? "" : "≈ "}${sol(r.payout ?? payout(m.stake))}` : '';
     if (!r.winner) return m.stake ? 'Tie · stakes back' : 'Tie';
     const won = r.winner === me();
-    const text = won ? `You win${pot}` : `${peer} wins${pot}`;
-    if (r.forfeit) return `${text} · ${r.forfeit === me() ? "you didn't" : "they didn't"} reveal in time`;
-    return text;
+    return won ? `You win${pot}` : `${peer} wins${pot}`;
   }
 
   function stage(m, isLive) {
@@ -405,8 +398,10 @@ export function createDuel({ state, send, el, $, tickMarks, peer, yourPeer, clos
   const STAKE_STATE = { none: 'not in yet', failed: 'not in yet', pending: 'confirming', confirmed: 'in' };
   const OFF = {
     unfunded: (m) => (m.stake ? "The stakes didn't both come in, so the round is off. Anything put in goes back." : 'Time ran out.'),
-    left: () => 'Someone left, so the round is off. Stakes go back.',
-    expired: (m) => (m.stake ? 'Time ran out. Nobody played, stakes back.' : 'Time ran out.'),
+    left: (m) => (m.stake ? 'Someone left, so the round is off. Stakes go back.' : 'Someone left, so the round is off.'),
+    expired: (m) => (m.stake ? "Time ran out before you both played, so the round is off. Stakes go back." : 'Time ran out.'),
+    // A sealed seed or throw that never came: a paused page, a dropped connection.
+    unrevealed: (m) => `${m.game === 'rps' ? 'A throw' : 'A seed'} didn't come in time, so the round is off.${m.stake ? ' Stakes go back.' : ''}`,
   };
 
   function stakePills(m) {
@@ -455,7 +450,7 @@ export function createDuel({ state, send, el, $, tickMarks, peer, yourPeer, clos
       line.classList.add('ok');
       line.append(document.createTextNode(won ? 'Paid out on-chain · ' : 'Stakes sent back on-chain · '), chainLink('tx', s.signature, 'view transaction'));
     } else if (s.status === 'nothing') line.append(document.createTextNode('No stake came in, so nothing to send back.'));
-    else line.append(document.createTextNode('The payout is taking longer. It stays safe in escrow and goes out on its own.'));
+    else line.append(document.createTextNode('Settlement needs review. Keep the escrow address and contact support.'));
     return line;
   }
 
@@ -591,7 +586,7 @@ export function createDuel({ state, send, el, $, tickMarks, peer, yourPeer, clos
     $('challengeNote').textContent = d.active
       ? 'Finish this round first.'
       : prefs.stake
-        ? `Winner gets ${sol(payout(prefs.stake))} (the pot minus a ${feePct()} fee). Both stakes go into escrow first; ${yourPeer.toLowerCase()} has to accept.`
+        ? `Winner gets at least ${sol(payout(prefs.stake))} (fee up to ${feePct()}). Both stakes go into escrow first; ${yourPeer.toLowerCase()} has to accept.`
         : stakes().length > 1
           ? `Plays for fun. ${yourPeer} has to accept.`
           : `Staked duels are paused right now, so this plays for fun. ${yourPeer} has to accept.`;
@@ -682,6 +677,11 @@ export function createDuel({ state, send, el, $, tickMarks, peer, yourPeer, clos
       renderPanel();
     },
     score: () => `${d.score[me()] ?? 0}–${d.score[them()] ?? 0}`,
+    // The stake of a round still in play (0 if none): leaving calls it off.
+    stakeInPlay() {
+      const m = d.active && state.messages.get(d.active);
+      return m?.kind === 'round' && ['funding', 'ready', 'reveal'].includes(m.status) ? m.stake : 0;
+    },
     reset() {
       arena.reset();
       Object.assign(d, { score: { A: 0, B: 0 }, net: { A: 0, B: 0 }, played: 0, open: null, active: null });

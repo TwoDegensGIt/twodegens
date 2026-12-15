@@ -44,9 +44,15 @@ The default server binds to loopback and uses test SOL. No environment file is r
 
 Signing in proves control of an address. A launch requires a separate approval from each co-developer. The server compares the returned transaction message with the one it prepared and verifies each signature before submission. Review the transaction details in your wallet.
 
+A timeout during submission leaves the signature pending. The server checks that signature again after a restart. Feed, chat and confirmation are committed together in SQLite. See [confirmation](lib/confirmation.js) and [recovery tests](test/recovery.test.js).
+
 ### What a round proves
 
 Players can check the revealed inputs against the earlier commitments. That check covers the game result. The server controls escrow and sends payouts, so settlement still depends on the operator. The client and server communicate over WebSockets. SQLite stores application state locally.
+
+Both players have 60 seconds to commit and a further 15 seconds to reveal. Missing a deadline or leaving before a result cancels the round and returns deposited stakes. Once the result is recorded, leaving does not change settlement. Draws return stakes. The winning pot and the launch dev buy each carry a fee of up to 1%. Small fees can be waived when the destination account is empty.
+
+Only SOL pairs are supported. Mainnet charity options require verified routing IDs. The local simulator can show sample recipients.
 
 ## Scope of this release
 

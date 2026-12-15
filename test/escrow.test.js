@@ -311,6 +311,7 @@ test('an empty platform wallet: a 0.01 SOL round still pays out, the fee rides w
   await until(s.escrow, () => s.escrow.view(id).settlement?.status === 'paid', 'paid');
   assert.equal(s.chain.balance(address), 0, 'the escrow is emptied');
   assert.equal(s.chain.balance(s.b.address) - before, 2 * stake, 'the whole pot: 1% of it could not open the platform wallet');
+  assert.equal(s.escrow.view(id).settlement.fee, 0);
   assert.equal(s.chain.balance(s.platform.address), 0);
 
   // Once a fee is big enough to open the wallet, it is paid as usual.

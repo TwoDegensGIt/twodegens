@@ -687,11 +687,146 @@ test('a stake comes back when the other player leaves or never pays in', async (
 
   // B skips before paying in: the round is off and A's stake goes back by itself.
   b.send({ t: 'skip' });
-  await a.next((d) => d.t === 'ended');
+  const ended = await a.next((d) => d.t === 'ended');
+  assert.deepEqual(ended.money, { kind: 'back', sol: 0.05 }, 'A is told the stake is on its way back');
   await until(async () => (await balance(round.escrow.address)) === 0);
   assert.equal(await balance(a.session.address), before + 0.05 * SOL, 'the whole stake, the gas wallet pays the fee');
   a.ws.close();
   b.ws.close();
+});
+
+// ---------- Leaving or stalling a staked round ----------
+// Nobody can know a result before both reveals are in, so leaving or holding
+// back can't dodge a loss: the round is called off and both stakes go back.
+// Once a result is in, the winner is paid whoever is still there.
+
+// Two players, a staked round, both stakes in escrow, nobody has played yet.
+// Every raw message each one gets is kept, to check nothing leaks early.
+async function stakedRound(game = 'flip', stake = 0.1) {
+  const { a, b, seatA, seatB } = await pair('duel');
+  for (const p of [a, b]) {
+    p.raw = [];
+    p.ws.on('message', (m) => p.raw.push(String(m)));
+  }
+  a.send({ t: 'challenge', game, stake, ...(game === 'flip' && { call: 'heads' }) });
+  const ch = (await b.next(isMsg((m) => m.kind === 'challenge'))).msg;
+  b.send({ t: 'accept', msgId: ch.id });
+  const round = (await a.next(isMsg((m) => m.kind === 'round'))).msg;
+  await stakeIn(a, round);
+  await stakeIn(b, round);
+  await a.next(update(round.id, (m) => m.status === 'ready'), 5000);
+  const wallets = { [seatA]: a.session.address, [seatB]: b.session.address };
+  const before = { [seatA]: await balance(wallets[seatA]), [seatB]: await balance(wallets[seatB]) };
+  return { a, b, seatA, seatB, round, id: round.id, wallets, before, stake };
+}
+async function bothSeal(s, seeds) {
+  s.a.send({ t: 'seal', msgId: s.id, hash: sha(seeds[s.seatA]) });
+  s.b.send({ t: 'seal', msgId: s.id, hash: sha(seeds[s.seatB]) });
+  await s.a.next(update(s.id, (m) => m.status === 'reveal'));
+  await s.b.next(update(s.id, (m) => m.status === 'reveal'));
+}
+// The escrow is emptied and each player is up by what they should be.
+async function settled(s, gains) {
+  await until(async () => (await balance(s.round.escrow.address)) === 0, 10_000);
+  for (const seat of ['A', 'B']) assert.equal((await balance(s.wallets[seat])) - s.before[seat], gains[seat], `seat ${seat}`);
+}
+const bothBack = (s) => ({ A: s.stake * SOL, B: s.stake * SOL });
+
+test('leaving after both stakes are in, before anyone plays: both go back, and the one who stays is told', async () => {
+  const s = await stakedRound();
+  s.b.ws.close();
+  const ended = await s.a.next((d) => d.t === 'ended');
+  assert.equal(ended.reason, 'left');
+  assert.deepEqual(ended.money, { kind: 'back', sol: 0.1 });
+  await settled(s, bothBack(s));
+  s.a.ws.close();
+});
+
+test('one player pressed Flip, the other skips: both stakes go back', async () => {
+  const s = await stakedRound();
+  s.a.send({ t: 'seal', msgId: s.id, hash: sha(hex(32)) });
+  await s.b.next(update(s.id, (m) => m.ready[s.seatA]));
+  s.b.send({ t: 'skip' });
+  const ended = await s.a.next((d) => d.t === 'ended');
+  assert.deepEqual([ended.reason, ended.money], ['skipped', { kind: 'back', sol: 0.1 }]);
+  await settled(s, bothBack(s));
+  s.a.ws.close();
+  s.b.ws.close(); // a skipper goes back in the queue
+});
+
+test('both sealed, one revealed, the other leaves: called off, both stakes back, and no seed was shown early', async () => {
+  const s = await stakedRound();
+  const seeds = { [s.seatA]: hex(32), [s.seatB]: hex(32) };
+  await bothSeal(s, seeds);
+  s.a.send({ t: 'reveal', msgId: s.id, seed: seeds[s.seatA] });
+  await sleep(200);
+  assert.ok(!s.b.raw.join('').includes(seeds[s.seatA]), 'a revealed seed is not passed on before both are in');
+  s.b.ws.close();
+  const off = (await s.a.next(update(s.id, (m) => m.status === 'expired'))).msg;
+  assert.equal(off.reason, 'left');
+  assert.equal(off.result, null, 'nobody wins a round that was called off');
+  assert.deepEqual((await s.a.next((d) => d.t === 'ended')).money, { kind: 'back', sol: 0.1 });
+  await settled(s, bothBack(s));
+  s.a.ws.close();
+});
+
+test('both sealed, nobody revealed yet, one leaves: called off, both stakes back', async () => {
+  const s = await stakedRound('dice', 0.05);
+  await bothSeal(s, { [s.seatA]: hex(32), [s.seatB]: hex(32) });
+  s.a.ws.close();
+  assert.equal((await s.b.next(update(s.id, (m) => m.status === 'expired'))).msg.reason, 'left');
+  await settled(s, bothBack(s));
+  s.b.ws.close();
+});
+
+test('a seed that never comes in (a paused page, a dropped line) calls the round off after 15 s', async () => {
+  const s = await stakedRound();
+  const seeds = { [s.seatA]: hex(32), [s.seatB]: hex(32) };
+  await bothSeal(s, seeds);
+  s.a.send({ t: 'reveal', msgId: s.id, seed: seeds[s.seatA] });
+  const off = (await s.a.next(update(s.id, (m) => m.status === 'expired'), 20_000)).msg;
+  assert.equal(off.reason, 'unrevealed');
+  assert.equal(off.result, null);
+  await s.a.next(update(s.id, (m) => m.escrow.settlement?.status === 'paid'), 10_000);
+  await settled(s, bothBack(s));
+  // The room goes on: the next round can start.
+  const state = await s.b.next((d) => d.t === 'duel' && d.active === null);
+  assert.equal(state.played, 0);
+  s.a.ws.close();
+  s.b.ws.close();
+});
+
+test('the result is in and the loser leaves at once: the winner is still paid', async () => {
+  const s = await stakedRound();
+  const seeds = { [s.seatA]: hex(32), [s.seatB]: hex(32) };
+  await bothSeal(s, seeds);
+  s.a.send({ t: 'reveal', msgId: s.id, seed: seeds[s.seatA] });
+  s.b.send({ t: 'reveal', msgId: s.id, seed: seeds[s.seatB] });
+  const done = (await s.a.next(update(s.id, (m) => m.status === 'done'))).msg;
+  const w = done.result.winner;
+  const [winner, loser] = w === s.seatA ? [s.a, s.b] : [s.b, s.a];
+  loser.ws.close();
+  const ended = await winner.next((d) => d.t === 'ended');
+  // Told the win is on its way, unless it was already paid by then.
+  if (ended.money) assert.deepEqual(ended.money, { kind: 'win', sol: 0.198 });
+  await settled(s, { [w]: 198_000_000, [w === 'A' ? 'B' : 'A']: 0 });
+  winner.ws.close();
+});
+
+test('rock paper scissors: a throw is never shown before both are revealed, and leaving calls the round off', async () => {
+  const s = await stakedRound('rps');
+  const salts = { [s.seatA]: hex(16), [s.seatB]: hex(16) };
+  s.a.send({ t: 'seal', msgId: s.id, hash: sha(`rock:${salts[s.seatA]}`) });
+  s.b.send({ t: 'seal', msgId: s.id, hash: sha(`paper:${salts[s.seatB]}`) });
+  await s.b.next(update(s.id, (m) => m.status === 'reveal'));
+  s.a.send({ t: 'reveal', msgId: s.id, move: 'rock', salt: salts[s.seatA] });
+  await sleep(200);
+  const seen = s.b.raw.join('');
+  assert.ok(!seen.includes(salts[s.seatA]) && !seen.includes('"rock"'), "B can't see A's throw");
+  s.b.ws.close();
+  assert.equal((await s.a.next(update(s.id, (m) => m.status === 'expired'))).msg.reason, 'left');
+  await settled(s, bothBack(s));
+  s.a.ws.close();
 });
 
 test('rock paper scissors seals both throws before showing them', async () => {

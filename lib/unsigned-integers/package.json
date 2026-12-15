@@ -1,0 +1,7 @@
+{
+  "name": "@twodegens/unsigned-integers",
+  "version": "1.1.5",
+  "private": true,
+  "main": "index.cjs",
+  "license": "MIT"
+}

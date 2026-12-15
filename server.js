@@ -36,12 +36,13 @@ import {
 import { generateLogo, generateBanner, coinPng } from './lib/logo.js';
 import { issueNonce, verifySignIn, readToken, isAddress } from './lib/auth.js';
 import { newMintKeypair } from './lib/solana.js';
-import { loadChats, saveChat, launchStore } from './lib/chats.js';
+import { submitOnce, launchOutcome } from './lib/confirmation.js';
+import { loadChats, saveChat, chatSnapshot, launchStore } from './lib/chats.js';
 import * as market from './lib/market.js';
 import * as duel from './lib/duel.js';
 import { takeFee, toLamports, toSol, feeInfo, PLATFORM_WALLET, PLATFORM_FEE_BPS } from './lib/fees.js';
 import { sharedDb } from './lib/db.js';
-import { createRpc, RpcError, isLanded } from './lib/rpc.js';
+import { createRpc, RpcError } from './lib/rpc.js';
 import { serializeTx, txId } from './lib/tx.js';
 import { prepareLaunch, checkSigned, createPumpState, pumpFixture, launchError, LAUNCH_TX_VERSION } from './lib/launch.js';
 import { createEscrow } from './lib/escrow.js';
@@ -555,9 +556,9 @@ function endRoom(room, reason, by = null) {
     room.launching = null;
     pendingMeta.delete(p.record.id);
   }
-  // A duel in play is settled first: its stakes are refunded, or the round
-  // is lost by a player who left after the other one revealed.
-  if (room.duel) abandonRound(room, by?.seat ?? null);
+  // A duel in play is called off first, and any stakes go back.
+  if (room.duel) abandonRound(room);
+  const money = room.duel ? moneyOnTheWay(room) : {};
   room.ended = true;
   rooms.delete(room.id);
   clearTimeout(room.timer);
@@ -567,7 +568,7 @@ function endRoom(room, reason, by = null) {
     for (const c of room.conns[seat]) {
       c.room = null;
       c.seat = null;
-      send(c, { t: 'ended', reason, byYou: c === by });
+      send(c, { t: 'ended', reason, byYou: c === by, money: money[seat] ?? null });
     }
     room.conns[seat].clear();
   }
@@ -763,12 +764,19 @@ function draftFrozen(client, room) {
   return true;
 }
 
+function validateChoice(field, value) {
+  const result = validate(field, value);
+  if (!chain && field === 'fees' && result.ok && result.value.startsWith('charity:') && !charityFor(result.value)?.donateConfigId)
+    return { ok: false, error: 'Charity routing is unavailable. Choose split or holders.' };
+  return result;
+}
+
 function offer(client, room, raw, { replyTo = null } = {}) {
   if (room.status !== 'drafting') return privateBot(client, 'This coin is already launched.');
   if (draftFrozen(client, room)) return;
   const values = {};
   for (const [field, v] of Object.entries(raw)) {
-    const r = validate(field, v);
+    const r = validateChoice(field, v);
     if (!r.ok) return privateBot(client, r.error);
     values[field] = r.value;
   }
@@ -800,7 +808,7 @@ function changeSettings(client, room, change) {
   const next = currentSettings(room);
   for (const [f, v] of Object.entries(change)) {
     if (!SETTINGS_FIELDS.includes(f)) continue;
-    const r = validate(f, v);
+    const r = validateChoice(f, v);
     if (!r.ok) return privateBot(client, r.error);
     next[f] = r.value;
   }
@@ -885,7 +893,7 @@ function suggestions(text) {
   const add = (raw) => {
     const values = {};
     for (const [f, v] of Object.entries(raw)) {
-      const r = validate(f, v);
+      const r = validateChoice(f, v);
       if (!r.ok) return;
       values[f] = r.value;
     }
@@ -933,7 +941,7 @@ const HELP = [
   '/coin Moon Dog $MDOG: name and ticker in one go',
   '/name, /ticker, /bio <text>: put one on the table',
   '/website, /x, /telegram <link>: socials (optional)',
-  '/pair SOL, /buy 0.6, /fees split or a charity, /mayhem on: change the launch settings',
+  '/pair SOL, /buy 0.6, /fees split or holders, /mayhem on: change the launch settings',
   'Any message can be the name, ticker or bio: hover it and press Use, or tap it on a phone.',
 ].join('\n');
 
@@ -1174,6 +1182,7 @@ async function startLaunch(room) {
   });
   record.creator = room.devs[creatorSeat];
   record.cost = built.summary;
+  record.platformFee.sol = toSol(built.summary.fee);
   p.timer = setTimeout(() => {
     const late = ['A', 'B'].filter((s) => !p.signed[s]);
     const who = late.length === 2 ? 'Neither wallet' : late[0] === creatorSeat ? "The creator's wallet" : "The partner's wallet";
@@ -1189,6 +1198,7 @@ async function startLaunch(room) {
       role: creator ? 'creator' : 'partner',
       pays: creator ? built.summary.creatorPays : built.summary.partnerPays,
       tokens: built.summary.tokensEach,
+      fee: built.summary.fee,
       deadline: p.deadline,
     });
   }
@@ -1221,25 +1231,30 @@ async function sendLaunch(room, p) {
   p.signature = txId(p.tx);
   p.record.signature = p.signature;
   // Saved before it goes out, so a restart can find out what became of it.
-  store.addLaunchTx({ id: p.record.id, room: room.id, mint: p.record.mint, signature: p.signature, lastValid: p.lastValid, record: p.record });
-  broadcast(room, launchState(room));
   try {
-    await launchRpc.send(serializeTx(p.tx).toString('base64'));
+    store.addLaunchTx({ id: p.record.id, room: room.id, mint: p.record.mint, signature: p.signature,
+      lastValid: p.lastValid, record: p.record, snapshot: chatSnapshot(room) });
   } catch (err) {
-    store.setLaunchTx(p.record.id, 'failed', String(err.message).slice(0, 500));
-    console.error('launch send failed:', err.message);
-    return abortLaunch(room, `The network didn't take the launch: ${launchMessage(err)} Nothing was spent. Keys reset.`);
+    console.error('Could not persist pending launch', err.message);
+    return abortLaunch(room, 'Could not save this launch. Nothing was sent.');
+  }
+  broadcast(room, launchState(room));
+  const outcome = await submitOnce(launchRpc, serializeTx(p.tx).toString('base64'));
+  if (outcome.rejected) {
+    store.setLaunchTx(p.record.id, 'failed', 'Preflight rejected');
+    return abortLaunch(room, launchMessage(outcome.rejected) + ' Preflight rejected. Keys reset.');
   }
   p.stage = 'confirming';
+  if (outcome.uncertain) botSay(room, 'Waiting for network confirmation. Do not retry this launch.');
   broadcast(room, launchState(room));
   const result = await watchLaunch(p.signature, p.lastValid);
-  store.setLaunchTx(p.record.id, result.status, result.error ?? null);
   if (result.status === 'confirmed') return finishLaunch(room, p.record);
+  store.setLaunchTx(p.record.id, result.status, result.error ?? null);
   if (room.launching !== p) return;
   abortLaunch(
     room,
     result.status === 'expired'
-      ? 'The launch never landed and has expired. Nothing was spent. Keys reset.'
+      ? 'The transaction expired without confirmation. Check your wallet history before retrying.'
       : 'The launch failed on-chain. Only the network fee was spent. Keys reset.',
   );
 }
@@ -1249,15 +1264,8 @@ async function watchLaunch(signature, lastValid) {
   for (;;) {
     await new Promise((r) => setTimeout(r, chain ? 300 : 1500));
     try {
-      const [status] = await launchRpc.statuses([signature]);
-      if (status?.err) return { status: 'failed', error: JSON.stringify(status.err) };
-      if (isLanded(status)) return { status: 'confirmed' };
-      if ((await launchRpc.blockHeight()) > lastValid) {
-        // One last look: it may have landed in the final block.
-        const [last] = await launchRpc.statuses([signature]);
-        if (isLanded(last) && !last.err) return { status: 'confirmed' };
-        return { status: 'expired' };
-      }
+      const result = await launchOutcome(launchRpc, signature, lastValid);
+      if (result) return result;
     } catch (err) {
       console.error('launch status check failed:', err.message);
     }
@@ -1295,56 +1303,80 @@ function launchRecord(room, mint, creatorSeat) {
   };
 }
 
-// The launch landed: the coin is live.
+// Persist all three records before exposing success to either participant.
 function finishLaunch(room, record) {
-  const p = room.launching;
-  if (p) clearTimeout(p.timer);
-  room.launching = null;
-  pendingMeta.delete(record.id);
-  record.at = Date.now();
-  store.addLaunch(record);
-  launches.unshift(record);
-  if (launches.length > 500) launches.length = 500;
-
-  // A dev may have left while it was confirming: the chat comes back, in Chats.
-  if (room.ended) {
-    room.ended = false;
-    for (const seat of ['A', 'B']) room.conns[seat].clear();
-    rooms.set(room.id, room);
+  const now = Date.now();
+  const chat = chatSnapshot(room);
+  const additions = [
+    { kind: 'ca', text: '$' + record.ticker + " is live. Here's the CA:", mint: record.mint, ticker: record.ticker },
+    { kind: 'launched', text: "You're not strangers anymore. This chat stays open until you both close it: find it any time in Chats." },
+  ].map((msg, i) => {
+    const n = room.msgSeq + i + 1;
+    return { id: 'm' + n, n, ts: now, replyTo: null, from: 'bot', ...msg };
+  });
+  const seq = room.msgSeq + additions.length;
+  const read = { ...room.read };
+  for (const seat of ['A','B']) if (!room.ended && room.conns[seat].size) read[seat] = seq;
+  record.at = now;
+  Object.assign(chat, { status: 'launched', launch: record, launchedAt: now, lastAt: now,
+    messages: [...room.messages, ...additions].slice(-MAX_MESSAGES), msgSeq: seq, read });
+  try {
+    store.confirmLaunch(record, chat);
+  } catch (err) {
+    console.error('Launch confirmed, retrying database commit', record.id, err.message);
+    setTimeout(() => finishLaunch(room, record), 5000);
+    return;
   }
+  clearTimeout(room.launching?.timer);
   clearTimeout(room.keyTimer);
   clearTimeout(room.timer);
-  room.status = 'launched';
-  room.launchedAt = record.at;
-  room.keyDeadline = null;
-  room.launch = record;
+  Object.assign(room, chat, { launching: null, keyDeadline: null });
+  if (room.ended) {
+    for (const seat of ['A', 'B']) room.conns[seat].clear();
+    room.ended = false;
+  }
+  rooms.set(room.id, room);
+  pendingMeta.delete(record.id);
+  const index = launches.findIndex(item => item.id === record.id);
+  if (index >= 0) launches.splice(index, 1);
+  launches.unshift(record);
+  if (launches.length > 500) launches.length = 500;
   broadcast(room, keyState(room));
   broadcast(room, launchState(room));
   broadcast(room, { t: 'launched', launch: record, chatId: room.id });
-  // The CA goes in the chat first, so both devs can share it right away.
-  botSay(room, `$${record.ticker} is live. Here's the CA:`, { kind: 'ca', mint: record.mint, ticker: record.ticker });
-  botSay(
-    room,
-    "You're not strangers anymore. This chat stays open until you both close it: find it any time in Chats.",
-    { kind: 'launched' },
-  );
-  touch(room);
+  for (const msg of additions) broadcast(room, { t: 'msg', msg });
   pushMarket(room);
 }
 
-// A launch sent before a restart: did it land?
-async function resumeLaunches() {
-  for (const row of store.openLaunchTxs()) {
-    pendingMeta.set(row.id, row.record);
-    watchLaunch(row.signature, row.lastValid).then((result) => {
-      store.setLaunchTx(row.id, result.status, result.error ?? null);
-      pendingMeta.delete(row.id);
-      if (result.status !== 'confirmed' || store.launch(row.id)) return;
-      store.addLaunch(row.record);
-      launches.unshift(row.record);
-      console.log(`Launch ${row.id} ($${row.record.ticker}) landed while the server was down.`);
-    });
+async function recoverLaunch(row) {
+  pendingMeta.set(row.id, row.record);
+  const result = row.status === 'confirmed' ? row : await watchLaunch(row.signature, row.lastValid);
+  if (result.status !== 'confirmed') {
+    store.setLaunchTx(row.id, result.status, result.error ?? null);
+    pendingMeta.delete(row.id);
+    return;
   }
+  const existing = rooms.get(row.room);
+  if (existing?.launch?.id === row.id) {
+    store.confirmLaunch(existing.launch, chatSnapshot(existing));
+    if (!launches.some(l => l.id === row.id)) launches.unshift(existing.launch);
+    pendingMeta.delete(row.id);
+    return;
+  }
+  const record = store.launch(row.id) ?? row.record;
+  if (record.cost) record.platformFee.sol = toSol(record.cost.fee);
+  const room = {
+    id: row.room, devs: { A: record.devs[0], B: record.devs[1] }, draft: emptyDraft(),
+    read: { A: 0, B: 0 }, closedBy: { A: null, B: null }, msgSeq: 0, messages: [],
+    logos: { A: 0, B: 0 }, banners: { A: 0, B: 0 }, createdAt: row.createdAt,
+    picks: emptyPicks(), locked: {}, ...row.snapshot, mode: 'launch',
+    conns: { A: new Set(), B: new Set() }, keys: { A: null, B: null }, ended: false,
+  };
+  finishLaunch(room, record);
+}
+
+function resumeLaunches() {
+  for (const row of store.openLaunchTxs()) recoverLaunch(row).catch(err => console.error('Launch recovery failed', row.id, err.message));
 }
 
 function launchMessage(err) {
@@ -1557,6 +1589,15 @@ function onEscrow(id, kind, view) {
   const round = findMsg(room, link.msgId);
   if (!round) return escrowRounds.delete(id);
   round.escrow = view;
+  if (round.result?.winner && Number.isSafeInteger(view.settlement?.fee)) {
+    const result = round.result;
+    const payout = toLamports(result.pot) - view.settlement.fee;
+    const delta = payout - toLamports(result.payout);
+    result.fee = toSol(view.settlement.fee);
+    result.payout = toSol(payout);
+    room.duel.net[result.winner] = toSol(toLamports(room.duel.net[result.winner]) + delta);
+    if (delta && !room.ended) broadcast(room, duelState(room));
+  }
   if (kind === 'funded' && round.status === 'funding' && !room.ended && room.duel.active === round.id) {
     // Both stakes are in: the round starts now.
     round.status = 'ready';
@@ -1565,7 +1606,7 @@ function onEscrow(id, kind, view) {
     room.duel.timer = setTimeout(() => expire(room, round), duel.ROUND_SECONDS * 1000);
   }
   if (!room.ended) update(room, round);
-  else if (view?.settlement && view.settlement.status !== 'pending') escrowRounds.delete(id);
+  if (view?.settlement && view.settlement.status !== 'pending') escrowRounds.delete(id);
 }
 
 // The unsigned transaction that moves this player's stake into escrow.
@@ -1638,14 +1679,12 @@ function reveal(client, room, id, data) {
   if (r.A && r.B) finish(room, round);
 }
 
-function finish(room, round, forfeit = null) {
+function finish(room, round) {
   const d = room.duel;
   const s = d.secret;
   clearTimeout(d.timer);
   let result;
-  if (forfeit) {
-    result = { winner: other(forfeit), forfeit };
-  } else if (round.game === 'rps') {
+  if (round.game === 'rps') {
     const moves = { A: s.reveals.A.move, B: s.reveals.B.move };
     result = { ...duel.rps(moves), moves };
   } else {
@@ -1655,8 +1694,8 @@ function finish(room, round, forfeit = null) {
   round.result = result;
   // Everything needed to check the result, shown only now.
   round.fair = round.game === 'rps'
-    ? { salts: { A: s.reveals.A?.salt ?? null, B: s.reveals.B?.salt ?? null }, moves: { A: s.reveals.A?.move ?? null, B: s.reveals.B?.move ?? null } }
-    : { serverSeed: s.serverSeed, seeds: { A: s.reveals.A?.seed ?? null, B: s.reveals.B?.seed ?? null } };
+    ? { salts: { A: s.reveals.A.salt, B: s.reveals.B.salt }, moves: { A: s.reveals.A.move, B: s.reveals.B.move } }
+    : { serverSeed: s.serverSeed, seeds: { A: s.reveals.A.seed, B: s.reveals.B.seed } };
   // The pot goes to the winner minus the 1% platform fee (lib/fees.js); a
   // tie gives both stakes back with no fee. The escrow pays it out on-chain.
   if (result.winner) {
@@ -1692,25 +1731,42 @@ function callOff(room, round, reason) {
   broadcast(room, duelState(room));
 }
 
-// Time ran out. A player who sealed but won't reveal loses the round;
-// otherwise it's called off and the stakes go back.
+// Time ran out: the round is off and any stakes go back. That includes a
+// seed or throw sealed but not revealed in time. Holding one back can't help
+// anyone (nobody is shown the other's until both are in), so nobody loses a
+// stake because a phone paused the page or a connection dropped.
 function expire(room, round) {
   if (room.ended || room.duel.active !== round.id) return;
-  if (round.status === 'funding') return callOff(room, round, 'unfunded');
-  const r = room.duel.secret.reveals;
-  if (round.status === 'reveal' && (r.A || r.B)) return finish(room, round, r.A ? 'B' : 'A');
-  callOff(room, round, 'expired');
+  const reason = { funding: 'unfunded', reveal: 'unrevealed' }[round.status] ?? 'expired';
+  callOff(room, round, reason);
 }
 
-// Someone left mid-round. Holding back a reveal after the other player showed
-// theirs loses; anything else is called off and refunded.
-function abandonRound(room, leaver) {
+// Someone left mid-round, or the room closed: the round is off and any stakes
+// go back. Nobody can know a result before it is final, so leaving can't dodge
+// a loss, and once it is final the escrow pays the winner whoever is still here.
+function abandonRound(room) {
   const d = room.duel;
   const round = d?.active && findMsg(room, d.active);
-  if (!round) return;
-  const r = d.secret?.reveals ?? {};
-  if (leaver && round.status === 'reveal' && r[other(leaver)] && !r[leaver]) return finish(room, round, leaver);
-  callOff(room, round, 'left');
+  if (round) callOff(room, round, 'left');
+}
+
+// Where a player's SOL is when their room closes: the stake of a round just
+// called off on its way back, or the last round's win still being paid out.
+function moneyOnTheWay(room) {
+  const round = room.messages.findLast((m) => m.kind === 'round' && m.stake > 0);
+  const status = round?.escrow?.settlement?.status;
+  if (status !== 'pending' && status !== 'stuck') return {};
+  const out = {};
+  for (const seat of ['A', 'B']) {
+    if (round.status === 'done' && round.result?.winner) {
+      if (round.result.winner === seat) out[seat] = { kind: 'win', sol: round.result.payout };
+    } else if (round.status === 'done') {
+      out[seat] = { kind: 'tie', sol: round.stake };
+    } else if (['confirmed', 'pending'].includes(round.escrow.deposits?.[seat])) {
+      out[seat] = { kind: 'back', sol: round.stake };
+    }
+  }
+  return out;
 }
 
 // /flip 0.1 heads, /dice 0.05, /rps free. Words can come in any order.
@@ -1772,7 +1828,7 @@ wss.on('connection', (ws) => {
   send(client, {
     t: 'config',
     config: {
-      ...publicConfig(),
+      ...publicConfig(!!chain),
       duel: { stakes: stakesOn() ? duel.STAKES : [0], roundSeconds: duel.ROUND_SECONDS, depositSeconds: duel.DEPOSIT_SECONDS },
       platform: feeInfo(),
       chain: CHAIN_INFO,
@@ -1794,6 +1850,7 @@ wss.on('connection', (ws) => {
         if (!wallet) return send(client, { t: 'authFailed' });
         if (client.room && client.wallet !== wallet) detach(client);
         client.wallet = wallet;
+        topUpLocal(wallet); // the local test chain starts empty on every restart
         return send(client, { t: 'authed', address: wallet });
       }
       case 'logout':
