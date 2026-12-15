@@ -1,0 +1,22 @@
+{
+  "name": "twodegens",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Two random devs get matched, agree on a coin together, and launch it with two keys.",
+  "type": "module",
+  "scripts": {
+    "start": "node --disable-warning=ExperimentalWarning server.js",
+    "dev": "node --disable-warning=ExperimentalWarning --watch server.js",
+    "dev:local": "node --disable-warning=ExperimentalWarning --watch server.js --chain=local",
+    "test": "node --disable-warning=ExperimentalWarning --test --test-force-exit",
+    "bot": "node scripts/bot.js",
+    "seed": "node scripts/seed.js"
+  },
+  "engines": {
+    "node": "24.x"
+  },
+  "dependencies": {
+    "@pump-fun/pump-sdk": "4.3.1",
+    "ws": "^8.18.0"
+  }
+}

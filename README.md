@@ -1,0 +1,55 @@
+![TwoDegens · Meet a degen. Launch or duel.](docs/header.png)
+
+<p align="center">
+  <a href="#run-locally"><b>Quickstart</b></a> &nbsp; / &nbsp;
+  <a href="#follow-the-code"><b>Code map</b></a> &nbsp; / &nbsp;
+  <a href="SECURITY.md"><b>Security</b></a> &nbsp; / &nbsp;
+  <a href="CONTRIBUTING.md"><b>Contribute</b></a> &nbsp; / &nbsp;
+  <a href="LICENSE"><b>MIT</b></a>
+</p>
+
+# TwoDegens
+
+Two people meet in a private room on Solana. In **Launch**, they design a coin together and sign one pump.fun launch transaction. In **Chat & Duel** (18+), they can keep talking or play coin flip, dice or rock paper scissors.
+
+This is the public reference implementation. It includes the web client, Node.js server, local chain simulator and tests. You can explore both sides of a match without a funded wallet.
+
+## Run locally
+
+Use **Node.js 24** and npm in a fresh directory.
+
+```sh
+git clone https://github.com/TwoDegensGIt/twodegens.git
+cd twodegens
+npm ci --ignore-scripts
+npm test
+npm start
+```
+
+Open [localhost:3000](http://localhost:3000). In a second terminal, run `npm run bot` from the same directory. Pick a room, sign in with the test wallet and send a message. Try proposing a name in Launch, or send `/rps free` in Chat & Duel.
+
+The default server binds to loopback and uses test SOL. No environment file is required. The simulator builds transactions against fixture data and does not execute the live pump.fun programs. Use disposable test identities. Read [the security notes](SECURITY.md) before changing chain settings.
+
+## Follow the code
+
+| Question | Implementation | Check it |
+| --- | --- | --- |
+| What does the first signature authorize? | [One-time sign-in messages](lib/auth.js) | [Room integration tests](test/flow.test.js) |
+| How do two people approve one draft? | [Draft rules](lib/rules.js) · [Launch transaction](lib/launch.js) | [Launch tests](test/launch.test.js) |
+| Can I reproduce the result? | [Commitments and reveals](lib/duel.js) · [Browser checks](public/duel.js) | [Duel tests](test/duel.test.js) |
+| Who moves the stakes? | [Server-managed escrow](lib/escrow.js) · [Fees](lib/fees.js) | [Settlement tests](test/escrow.test.js) |
+| Which tokens are burned? | [Creator fee claim, purchase and burn](lib/burn.js) | [Balance and transaction tests](test/burn.test.js) |
+
+### Two signatures, one launch
+
+Signing in proves control of an address. A launch requires a separate approval from each co-developer. The server compares the returned transaction message with the one it prepared and verifies each signature before submission. Review the transaction details in your wallet.
+
+### What a round proves
+
+Players can check the revealed inputs against the earlier commitments. That check covers the game result. The server controls escrow and sends payouts, so settlement still depends on the operator. The client and server communicate over WebSockets. SQLite stores application state locally.
+
+## Scope of this release
+
+The public build defaults to the local chain, disables market lookups by default and uses fixture wallet addresses and initials for third-party logos. Operator credentials, production data, service configuration and the operator CLI are excluded. The published source alone cannot establish which revision a hosted service runs.
+
+[MIT license](LICENSE) for code and documentation. See [asset permissions and third-party notices](NOTICE.md) for artwork, marks and bundled libraries.

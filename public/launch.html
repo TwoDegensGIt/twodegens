@@ -1,0 +1,285 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
+  <title>Launch room · TwoDegens</title>
+  <link rel="icon" href="/logo.svg" type="image/svg+xml">
+  <script>document.documentElement.dataset.theme = localStorage.getItem('twodevs.theme') || 'dark';</script>
+  <link rel="preload" as="font" type="font/woff2" href="/fonts/inter.woff2" crossorigin>
+  <link rel="preload" as="font" type="font/woff2" href="/fonts/archivo-black.woff2" crossorigin>
+  <link rel="stylesheet" href="/styles.css">
+  <link rel="stylesheet" href="/arena.css">
+</head>
+<body data-page="launch">
+  <script>document.body.dataset.mode = location.pathname.startsWith('/duel') ? 'duel' : 'launch';</script>
+  <header id="nav"></header>
+
+  <div class="room">
+    <section class="chat" aria-label="Chat">
+      <div class="chat-bar" id="chatBar" hidden>
+        <span class="cb-dev"><i class="presence" id="cbPresence"></i><span id="cbWho">Your co-dev</span></span>
+        <span class="cb-state" id="cbState"></span>
+        <button class="btn btn-ghost sm" id="cbClose" type="button">Close chat</button>
+      </div>
+      <div class="messages" id="messages" aria-live="polite"></div>
+      <div class="typing" id="typing"></div>
+
+      <form class="composer" id="composer" autocomplete="off">
+        <div class="replybar" id="replybar">
+          <span>Replying to <b id="replyText"></b></span>
+          <button type="button" id="replyCancel" aria-label="Cancel reply"><svg viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" d="M6 6l12 12M18 6L6 18"/></svg></button>
+        </div>
+        <div class="row">
+          <button type="button" class="btn btn-outline skip" id="skipBtn">Skip<small>Esc</small></button>
+          <input id="input" maxlength="500" placeholder="Say something… (/help)" aria-label="Message">
+          <button type="button" class="btn btn-ghost tool" id="logoBtn" title="Draw 4 logos to pick from">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3a9 9 0 1 0 0 18c1.1 0 1.6-.9 1.2-1.8-.5-1-.1-2.2 1.1-2.2H17a4 4 0 0 0 4-4c0-5-4-10-9-10z"/><circle cx="7.5" cy="11" r="1"/><circle cx="10" cy="7" r="1"/><circle cx="15" cy="7" r="1"/></g></svg>
+            <span class="lbl">Logo</span><span id="logosLeft" class="mono">3</span>
+          </button>
+          <button type="button" class="btn btn-ghost tool" id="duelBtn" title="Challenge them to a duel">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="4"/><circle cx="8.5" cy="8.5" r="1.3" fill="currentColor" stroke="none"/><circle cx="15.5" cy="15.5" r="1.3" fill="currentColor" stroke="none"/><circle cx="15.5" cy="8.5" r="1.3" fill="currentColor" stroke="none"/><circle cx="8.5" cy="15.5" r="1.3" fill="currentColor" stroke="none"/></g></svg>
+            <span class="lbl">Challenge</span>
+          </button>
+          <button type="submit" class="btn btn-primary">Send</button>
+        </div>
+      </form>
+
+      <div class="screen" id="connectScreen">
+        <div class="screen-icon"><svg class="sticker" aria-hidden="true"><use href="/room-icons.svg#purse"/></svg></div>
+        <h2>Ready to match?</h2>
+        <p>Sign a message with your Solana wallet to join the room. No transaction or fee.</p>
+        <div class="actions"><button class="btn btn-primary lg" id="connectBtn" type="button">Connect wallet</button></div>
+      </div>
+
+      <div class="screen" id="ageScreen">
+        <div class="screen-icon age">18+</div>
+        <h2>Chat &amp; Duel is 18+</h2>
+        <p>Here you can play the stranger you meet for a stake, and the winner takes the pot. Only come in if you're 18 or older and playing for stakes is legal where you live. Never stake more than you're happy to lose.</p>
+        <div class="actions">
+          <button class="btn btn-primary lg" id="ageYes" type="button">I'm 18+, let me in</button>
+          <a class="btn btn-ghost lg" href="/">Back</a>
+        </div>
+      </div>
+
+      <div class="screen" id="searching">
+        <div class="twod-loader" aria-hidden="true"><span class="coin-face"></span></div>
+        <h2 id="searchingTitle">Looking for another dev…</h2>
+        <p id="searchingText">You'll be matched with a random dev who also came to launch.</p>
+        <div class="actions"><a class="btn btn-ghost" id="searchingCancel" href="/">Cancel</a></div>
+      </div>
+
+      <div class="screen" id="ended">
+        <h2 id="endedTitle">The room closed</h2>
+        <p id="endedText"></p>
+        <div class="actions">
+          <button class="btn btn-primary lg" id="againBtn" type="button">Find a new co-dev</button>
+          <a class="btn btn-ghost lg" id="endedLink" href="/feed">Open the feed</a>
+        </div>
+      </div>
+    </section>
+
+    <aside class="panel" id="panel" aria-label="Coin draft">
+      <h2><span class="p-title" id="panelTitle">Coin draft</span> <span id="draftCount">0/6 agreed</span>
+        <button class="icon-btn panel-close" id="panelClose" type="button" aria-label="Close draft"><svg viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" d="M6 6l12 12M18 6L6 18"/></svg></button>
+      </h2>
+
+      <div class="preview">
+        <img class="pv-banner" id="pvBanner" alt="Coin banner" hidden>
+        <div class="pv-main">
+          <div class="logo" id="pvLogo">No logo yet</div>
+          <div class="pv-text">
+            <b id="pvName" class="unset">Unnamed coin</b>
+            <span class="tick" id="pvTicker">$???</span>
+            <p id="pvDesc">No description yet.</p>
+            <div class="socials" id="pvSocials"></div>
+          </div>
+        </div>
+      </div>
+
+      <section class="coin-card" id="coinCard" aria-label="Your coin, live">
+        <div class="cc-top">
+          <div class="cc-cover"><img id="ccBanner" alt="" hidden></div>
+          <div class="cc-head">
+            <img class="cc-logo" id="ccLogo" alt="">
+            <div class="cc-title">
+              <h3 id="ccName"></h3>
+              <div class="cc-sub"><span class="tick" id="ccTicker"></span><span class="cc-age" id="ccAge"></span></div>
+            </div>
+            <span class="cc-status" id="ccStatus"><i></i><span>Live</span></span>
+          </div>
+          <p class="cc-desc" id="ccDesc" hidden></p>
+          <div class="socials" id="ccSocials"></div>
+          <button class="ca-chip" id="ccCa" type="button" title="Copy the contract address">
+            <span class="ca-k">CA</span><code id="ccCaText"></code><span class="ca-copy" id="ccCaCopy"></span>
+          </button>
+        </div>
+
+        <div class="mc-box">
+          <span class="k">Market cap</span>
+          <div class="mc-val"><b id="mcValue">—</b><span class="chg" id="mcChange"></span></div>
+          <span class="mc-price" id="mcPrice">Price —</span>
+          <div class="spark-wrap">
+            <svg class="spark" id="spark" viewBox="0 0 300 70" preserveAspectRatio="none" aria-hidden="true">
+              <defs><linearGradient id="sparkFill" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="currentColor" stop-opacity="0.3"/><stop offset="1" stop-color="currentColor" stop-opacity="0"/></linearGradient></defs>
+              <path id="sparkArea" fill="url(#sparkFill)"/>
+              <path id="sparkLine" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" vector-effect="non-scaling-stroke"/>
+            </svg>
+          </div>
+          <span class="spark-note" id="sparkNote"></span>
+        </div>
+
+        <div class="curve-box" id="curveBox">
+          <div class="curve-top"><span>Bonding curve</span><b id="curvePct">0%</b></div>
+          <div class="curve-bar"><i id="curveFill"></i></div>
+          <p class="curve-note" id="curveNote"></p>
+        </div>
+
+        <div class="tf-tabs" id="tfTabs" role="tablist" aria-label="Time frame">
+          <button type="button" role="tab" data-tf="5m">5m</button>
+          <button type="button" role="tab" data-tf="1h">1h</button>
+          <button type="button" role="tab" data-tf="6h">6h</button>
+          <button type="button" role="tab" data-tf="24h">24h</button>
+        </div>
+        <div class="stat-grid">
+          <div class="stat"><span>Volume</span><b id="stVol">—</b></div>
+          <div class="stat"><span>Liquidity</span><b id="stLiq">—</b></div>
+          <div class="stat"><span>Holders</span><b id="stHolders">—</b></div>
+          <div class="stat"><span>Traders</span><b id="stTraders">—</b></div>
+        </div>
+        <div class="flow">
+          <div class="flow-row"><span class="buy"><b id="stBuys">0</b> buys</span><span class="sell"><b id="stSells">0</b> sells</span></div>
+          <div class="flow-bar"><i id="flowBuy"></i></div>
+          <div class="flow-row sub"><span id="stBuyVol"></span><span id="stSellVol"></span></div>
+        </div>
+
+        <dl class="cc-facts">
+          <dt>Pair</dt><dd id="ccPair"></dd>
+          <dt>Dev buy</dt><dd id="ccBuy"></dd>
+          <dt>Creator fees</dt><dd id="ccFees"></dd>
+          <dt>Mayhem</dt><dd id="ccMayhem"></dd>
+          <dt>Top holders</dt><dd id="ccTop">—</dd>
+          <dt>Mint, freeze</dt><dd id="ccAuth">—</dd>
+          <dt>Devs</dt><dd id="ccDevs"></dd>
+        </dl>
+
+        <div class="cc-actions">
+          <a class="btn btn-primary full" id="ccPump" target="_blank" rel="noopener noreferrer">Trade on pump.fun<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" d="M7 17L17 7M9 7h8v8"/></svg></a>
+          <div class="cc-ext">
+            <a id="ccSolscan" target="_blank" rel="noopener noreferrer">Solscan</a>
+            <a id="ccDex" target="_blank" rel="noopener noreferrer">DEX Screener</a>
+            <a href="/feed">Feed</a>
+          </div>
+          <div class="cc-two">
+            <a class="btn btn-ghost" href="/chats">All chats</a>
+            <button class="btn btn-ghost" id="newRoomBtn" type="button">New co-dev</button>
+          </div>
+        </div>
+        <p class="cc-updated" id="ccUpdated"></p>
+      </section>
+
+      <ul class="fields" id="fields" aria-label="The coin"></ul>
+
+
+      <div class="block settings-block" id="settingsBlock">
+        <div class="label">Launch settings <span id="setBy"></span></div>
+        <div class="set-part">
+          <div class="set-k">Pair</div>
+          <div id="pairs"></div>
+        </div>
+        <div class="set-part">
+          <div class="set-k">Dev buy <span>max 1 SOL, split in half</span></div>
+          <input type="range" id="buyRange" min="0" max="1" step="0.1" value="1" aria-label="Total dev buy in SOL">
+          <div class="buy-out" id="buyOut"></div>
+        </div>
+        <div class="set-part">
+          <div class="set-k">Creator fees</div>
+          <div class="fee-row">
+            <button class="chip-btn" id="feeSplit" type="button" title="50/50 to the two devs">Split 50/50</button>
+            <button class="chip-btn" id="feeHolders" type="button" title="All creator fees go to the coin's holders">Holders</button>
+          </div>
+          <button class="charity-btn" id="charityBtn" type="button">
+            <img class="logo-img tile cb-logo" id="charityBtnLogo" alt="" width="22" height="22" hidden>
+            <svg class="cb-heart" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M12 21s-7.5-4.6-9.6-9.3C.9 8.3 3 4.5 6.7 4.5c2.1 0 3.6 1.1 4.3 2.4h2c.7-1.3 2.2-2.4 4.3-2.4 3.7 0 5.8 3.8 4.3 7.2C19.5 16.4 12 21 12 21z"/></svg>
+            <span id="charityBtnText">Choose a charity</span>
+            <svg class="chev" viewBox="0 0 24 24" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" d="M9 6l6 6-6 6"/></svg>
+          </button>
+        </div>
+        <div class="set-part mayhem-row">
+          <div><b>Mayhem mode</b><small>Active 24h. May increase supply.</small></div>
+          <button class="switch" id="mayhemBtn" type="button" role="switch" aria-checked="false" aria-label="Mayhem mode"><i></i></button>
+        </div>
+        <p class="set-locked" id="setLocked" hidden></p>
+        <div class="tick-bar" id="setTicks"></div>
+      </div>
+
+      <div class="block keys-block" id="keysBlock">
+        <div class="label">Launch</div>
+        <div class="key-slots">
+          <div class="key-slot" id="keyMe"><svg class="sticker" aria-hidden="true"><use href="/room-icons.svg#turn"/></svg>You</div>
+          <div class="key-slot" id="keyThem"><svg class="sticker" aria-hidden="true"><use href="/room-icons.svg#turn"/></svg>Co-dev</div>
+        </div>
+        <button class="btn btn-primary full" id="keyBtn" type="button" disabled>Turn my key</button>
+        <p class="key-note" id="keyNote">Unlocks when everything is agreed.</p>
+      </div>
+    </aside>
+
+    <aside class="panel duel-panel" id="duelPanel" aria-label="Duel">
+      <h2><span class="p-title">Duel</span> <span id="duelRounds">No rounds yet</span>
+        <button class="icon-btn panel-close" id="duelClose" type="button" aria-label="Close"><svg viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" d="M6 6l12 12M18 6L6 18"/></svg></button>
+      </h2>
+
+      <div class="scoreboard">
+        <div class="sb-side me"><span>You</span><b id="scoreMe">0</b><small id="netMe">±0 SOL</small></div>
+        <div class="sb-vs">vs</div>
+        <div class="sb-side them"><span>Stranger</span><b id="scoreThem">0</b><small id="netThem">±0 SOL</small></div>
+      </div>
+
+      <div class="block challenge-block" id="challengeBlock">
+        <div class="label">New challenge <span id="challengeFor"></span></div>
+        <div class="game-pick" id="gamePick" role="radiogroup" aria-label="Game"></div>
+        <div class="set-part" id="callPart">
+          <div class="set-k">Your call</div>
+          <div class="fee-row" id="callPick"></div>
+        </div>
+        <div class="set-part">
+          <div class="set-k">Stake <span>each · winner takes the pot</span></div>
+          <div class="stake-chips" id="stakePick" role="radiogroup" aria-label="Stake"></div>
+        </div>
+        <button class="btn btn-primary full" id="challengeSend" type="button">Challenge</button>
+        <p class="key-note" id="challengeNote"></p>
+      </div>
+
+      <div class="block">
+        <div class="label">Rounds</div>
+        <ul class="history" id="duelHistory"></ul>
+      </div>
+
+      <div class="block fair-block">
+        <div class="label">Provably fair</div>
+        <p class="hint">Before you play, the server shows a fingerprint (sha256) of its secret seed, so it can't change it later. Then you each seal a seed of your own, and no seed is shown until both are sealed, so nobody can pick theirs after seeing another. Your browser checks the result by itself. Rock paper scissors throws are sealed the same way. Stakes wait in the round's own escrow address on-chain; the winner gets the pot minus a 1% TwoDegens fee, and a tie costs nothing.</p>
+      </div>
+    </aside>
+  </div>
+
+  <dialog class="modal modal-wide" id="charityModal" aria-labelledby="charityTitle">
+    <div class="modal-head">
+      <h2 id="charityTitle">Choose a charity</h2>
+      <button class="icon-btn" type="button" id="charityClose" aria-label="Close"><svg viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" d="M6 6l12 12M18 6L6 18"/></svg></button>
+    </div>
+    <p class="modal-sub">100% of the coin's creator fees go to the charity you both agree on. Pick one: it goes in the launch settings with your tick.</p>
+    <label class="search">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></g></svg>
+      <input id="charitySearch" type="search" placeholder="Search charities or causes" aria-label="Search charities">
+    </label>
+    <div class="tabs cause-tabs" id="causeTabs"></div>
+    <div class="charity-list" id="charityList" role="listbox" aria-label="Charities"></div>
+    <div class="modal-foot">
+      <span class="muted" id="charityCount"></span>
+      <button class="btn btn-primary" id="charityPropose" type="button" disabled>Use this charity</button>
+    </div>
+  </dialog>
+
+  <script type="module" src="/launch.js"></script>
+</body>
+</html>

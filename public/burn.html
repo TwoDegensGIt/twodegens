@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="robots" content="noindex">
+  <title>Buyback &amp; burn · TwoDegens</title>
+  <link rel="icon" href="/logo.svg" type="image/svg+xml">
+  <script>document.documentElement.dataset.theme = localStorage.getItem('twodevs.theme') || 'dark';</script>
+  <link rel="preload" as="font" type="font/woff2" href="/fonts/inter.woff2" crossorigin>
+  <link rel="preload" as="font" type="font/woff2" href="/fonts/archivo-black.woff2" crossorigin>
+  <link rel="stylesheet" href="/styles.css">
+</head>
+<body data-page="burn">
+  <header id="nav"></header>
+
+  <main class="chats-page burn-page">
+    <div class="chats-head">
+      <h1>Buyback &amp; burn</h1>
+      <span class="burn-state" id="state" hidden></span>
+      <div class="burn-actions" id="actions" hidden>
+        <button class="btn btn-outline" id="testBtn" type="button">Test run</button>
+        <button class="btn btn-primary" id="toggleBtn" type="button">Start</button>
+      </div>
+    </div>
+    <p class="chats-sub">Whenever the developer wallet's creator fees reach the threshold, they are claimed, spent on our coin, and every token bought is burned. All in one transaction: it all happens, or none of it does.</p>
+
+    <div id="body" hidden>
+      <p class="burn-problem" id="problem" hidden></p>
+      <p class="burn-note" id="note" hidden></p>
+
+      <div class="burn-grid">
+        <section class="burn-card">
+          <h2>Fees waiting</h2>
+          <div class="burn-big" id="waiting">—</div>
+          <div class="burn-bar" aria-hidden="true"><span id="bar"></span></div>
+          <p class="burn-small" id="waitingSub"></p>
+        </section>
+        <section class="burn-card">
+          <h2>Burned</h2>
+          <div class="burn-big" id="burned">—</div>
+          <p class="burn-small" id="burnedSub"></p>
+        </section>
+        <section class="burn-card">
+          <h2>SOL spent on buys</h2>
+          <div class="burn-big" id="spent">—</div>
+          <p class="burn-small" id="spentSub"></p>
+        </section>
+      </div>
+
+      <section class="burn-card burn-setup">
+        <h2>Setup</h2>
+        <dl id="setup"></dl>
+      </section>
+
+      <section class="burn-card">
+        <h2>Rounds</h2>
+        <div class="burn-rounds" id="rounds" role="list"></div>
+        <p class="burn-small" id="noRounds">No rounds yet.</p>
+      </section>
+    </div>
+
+    <div class="empty-state" id="connect" hidden>
+      <h2>Connect the team wallet</h2>
+      <p>This page is for the developer wallet and the platform wallet. Sign a message to open it. No transaction, no fee.</p>
+      <button class="btn btn-primary" id="connectBtn" type="button">Connect wallet</button>
+    </div>
+    <div class="empty-state" id="denied" hidden>
+      <h2>Not for this wallet</h2>
+      <p id="deniedText">This page is for the TwoDegens team.</p>
+    </div>
+  </main>
+
+  <script type="module" src="/burn.js"></script>
+</body>
+</html>

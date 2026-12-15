@@ -1,0 +1,188 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>TwoDegens: meet a stranger on Solana</title>
+  <meta name="description" content="Get matched with a random person on Solana. Launch a coin together on pump.fun, or chat and duel 1v1 at coin flip, dice and rock paper scissors.">
+  <link rel="icon" href="/logo.svg" type="image/svg+xml">
+  <script>document.documentElement.dataset.theme = localStorage.getItem('twodevs.theme') || 'dark';</script>
+  <link rel="preload" as="image" href="/twod-coin.svg">
+  <link rel="preload" as="font" type="font/woff2" href="/fonts/inter.woff2" crossorigin>
+  <link rel="preload" as="font" type="font/woff2" href="/fonts/archivo-black.woff2" crossorigin>
+  <link rel="stylesheet" href="/styles.css">
+</head>
+<body data-page="home">
+  <div id="welcome" hidden aria-hidden="true">
+    <div class="twod-loader"><span class="coin-face"></span></div>
+    <div class="welcome-name">Two<span>Degens</span></div>
+  </div>
+  <script>
+    (() => {
+      const splash = document.getElementById('welcome');
+      try {
+        if (sessionStorage.getItem('twod.welcome') || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+        sessionStorage.setItem('twod.welcome', '1');
+      } catch { return; }
+      splash.hidden = false;
+      const events = new AbortController();
+      function dismiss() {
+        events.abort();
+        splash.remove();
+      }
+      for (const name of ['pointerdown', 'keydown', 'wheel', 'pagehide']) {
+        window.addEventListener(name, dismiss, { signal: events.signal, passive: true });
+      }
+      // Never wait on wallet providers, counters, or other network requests.
+      setTimeout(dismiss, 3500);
+      const firstTurn = new Promise(resolve => setTimeout(resolve, 1100));
+      const ready = new Promise(resolve => document.addEventListener('DOMContentLoaded', resolve, { once: true }));
+      Promise.all([firstTurn, ready]).then(() => {
+        splash.classList.add('leaving');
+        setTimeout(dismiss, 220);
+      });
+    })();
+  </script>
+  <header id="nav"></header>
+
+  <main>
+    <div class="home">
+      <section class="hero">
+        <span class="eyebrow"><span class="live-dot"></span><span><b id="online">0</b> <span id="devWord">people</span> online · <b id="launched">0</b> coins launched</span></span>
+        <h1>Meet a degen.<br><em>Launch or duel.</em></h1>
+        <p>One tap pairs you with a random person on Solana. Launch a coin together, or chat and duel for SOL.</p>
+        <div class="modes">
+          <a class="mode-card" href="/launch" data-go="launch">
+            <span class="mc-ico"><svg class="sticker" aria-hidden="true"><use href="/room-icons.svg#keys"/></svg></span>
+            <span class="mc-t"><b>Launch</b><small>Agree on a coin with a random dev and launch it on pump.fun together.</small>
+              <span class="mc-facts">
+                <span class="logo-stack" role="img" aria-label="SOL pairs now; USDC, wBTC, wETH, NVDAx and TSLAx pairs soon"><img src="/logos/pairs/sol.png" alt="" width="20" height="20"><img src="/logos/pairs/usdc.png" alt="" width="20" height="20"><img src="/logos/pairs/wbtc.png" alt="" width="20" height="20"><img src="/logos/pairs/weth.png" alt="" width="20" height="20"><img src="/logos/pairs/nvdax.png" alt="" width="20" height="20"><img src="/logos/pairs/tslax.png" alt="" width="20" height="20"></span>
+                <span class="logo-stack tiles" role="img" aria-label="Fees 50/50, or 100% to one of 49 charities"><img src="/logos/charities/st-jude-children-s-research-hospital.png" alt="" width="20" height="20"><img src="/logos/charities/charity-water.png" alt="" width="20" height="20"><img src="/logos/charities/aspca.png" alt="" width="20" height="20"><img src="/logos/charities/the-ocean-cleanup.png" alt="" width="20" height="20"><em>+45</em></span>
+                <span class="mc-note">1 SOL max dev buy, 0.5 each</span>
+              </span>
+            </span>
+            <span class="mc-here"><b data-here="launch">0</b> here</span>
+          </a>
+          <a class="mode-card" href="/duel" data-go="duel">
+            <span class="mc-ico"><svg class="sticker" aria-hidden="true"><use href="/room-icons.svg#dice"/></svg></span>
+            <span class="mc-t"><b>Chat &amp; Duel <i class="mc-tag">18+</i></b><small>Chat with a stranger, then challenge them: coin flip, dice or rock paper scissors. Free, or up to 1 SOL a round. Provably fair.</small></span>
+            <span class="mc-here"><b data-here="duel">0</b> here</span>
+          </a>
+        </div>
+      </section>
+
+      <aside class="showcase" aria-label="Room previews">
+        <section class="sample" data-show="launch" aria-label="Launch room example" >
+          <div class="sample-heading">
+            <strong><svg class="sticker" aria-hidden="true"><use href="/room-icons.svg#keys"/></svg>Launch room</strong>
+            <span><svg class="glyph" aria-hidden="true"><use href="/room-icons.svg#clock"/></svg>7:42</span>
+          </div>
+          <div class="sample-thread">
+            <div class="msg them"><div class="who">Co-dev</div><div class="bubble">what if we call it Moon Cats?</div></div>
+            <div class="msg me"><div class="who">You</div><div class="bubble">sold. $MCAT for the ticker?</div></div>
+          </div>
+          <div class="sample-result">
+            <div class="result-main">
+              <svg class="result-art" aria-hidden="true"><use href="/room-icons.svg#orbit"/></svg>
+              <div><small>Name &amp; ticker</small><strong>Moon Cats</strong><span>$MCAT</span></div>
+            </div>
+            <div class="result-foot"><svg class="glyph" aria-hidden="true"><use href="/room-icons.svg#lock"/></svg>Locked in <span><svg class="glyph" aria-hidden="true"><use href="/room-icons.svg#check"/></svg>You</span><span><svg class="glyph" aria-hidden="true"><use href="/room-icons.svg#check"/></svg>Co-dev</span></div>
+          </div>
+        </section>
+        <section class="sample" data-show="duel" aria-label="Chat &amp; Duel example" hidden>
+          <div class="sample-heading">
+            <strong><svg class="sticker" aria-hidden="true"><use href="/room-icons.svg#dice"/></svg>Chat &amp; Duel</strong>
+            <span><svg class="glyph" aria-hidden="true"><use href="/room-icons.svg#cup"/></svg>1–0</span>
+          </div>
+          <div class="sample-thread">
+            <div class="msg them"><div class="who">Stranger</div><div class="bubble">coin flip? 0.1 SOL each</div></div>
+            <div class="msg me"><div class="who">You</div><div class="bubble">deal. calling heads</div></div>
+          </div>
+          <div class="sample-result">
+            <div class="result-main">
+              <svg class="result-art" aria-hidden="true"><use href="/room-icons.svg#gold"/></svg>
+              <div><small>Round 1 · Coin flip</small><strong>You win 0.198 SOL</strong><span>You · Heads &nbsp; / &nbsp; Stranger · Tails</span></div>
+            </div>
+            <div class="result-foot"><svg class="glyph" aria-hidden="true"><use href="/room-icons.svg#shield"/></svg>Verified in browser <span>Pot · 0.2 SOL</span></div>
+          </div>
+        </section>
+        <div class="preview-controls" role="group" aria-label="Preview a room">
+          <span>Room preview</span>
+          <button type="button" data-preview="launch" aria-pressed="true">Launch</button>
+          <button type="button" data-preview="duel" aria-pressed="false">Duel</button>
+        </div>
+      </aside>
+      <p class="fine">18+ only. Never share your seed phrase with anyone.</p>
+    </div>
+  </main>
+
+  <script type="module">
+    import { requireWallet } from '/shell.js';
+
+    // Every mode needs a wallet: connect first, then go.
+    for (const card of document.querySelectorAll('[data-go]')) {
+      card.onclick = async (e) => {
+        e.preventDefault();
+        try {
+          await requireWallet();
+          location.href = card.getAttribute('href');
+        } catch {
+          /* closed the wallet picker */
+        }
+      };
+    }
+
+    async function refresh() {
+      try {
+        const stats = await fetch('/api/stats').then((r) => r.json());
+        document.getElementById('online').textContent = stats.online;
+        document.getElementById('devWord').textContent = stats.online === 1 ? 'person' : 'people';
+        document.getElementById('launched').textContent = stats.launches;
+        for (const [mode, n] of Object.entries(stats.here ?? {})) {
+          const b = document.querySelector(`[data-here="${mode}"]`);
+          if (b) {
+            b.textContent = n;
+            b.parentElement.classList.toggle('on', n > 0);
+          }
+        }
+      } catch {
+        /* offline */
+      }
+    }
+    refresh();
+    setInterval(refresh, 10000);
+
+    // Keep the example still while someone is reading or choosing a room.
+    const preview = document.querySelector('.showcase');
+    const samples = preview.querySelectorAll('[data-show]');
+    const switches = preview.querySelectorAll('[data-preview]');
+    let current = 'launch';
+    function showRoom(mode) {
+      current = mode;
+      for (const panel of samples) panel.hidden = panel.dataset.show !== mode;
+      for (const button of switches) button.setAttribute('aria-pressed', String(button.dataset.preview === mode));
+    }
+
+    const motion = matchMedia('(prefers-reduced-motion: reduce)');
+    const cycle = setInterval(() => {
+      if (motion.matches || document.hidden || !preview.offsetWidth || preview.matches(':hover, :focus-within')) return;
+      showRoom(current === 'launch' ? 'duel' : 'launch');
+    }, 8000);
+
+    for (const button of switches) {
+      button.onclick = () => {
+        clearInterval(cycle);
+        showRoom(button.dataset.preview);
+      };
+    }
+    for (const card of document.querySelectorAll('[data-go]')) {
+      const select = () => {
+        clearInterval(cycle);
+        showRoom(card.dataset.go);
+      };
+      card.addEventListener('pointerenter', select);
+      card.addEventListener('focus', select);
+    }
+  </script>
+</body>
+</html>

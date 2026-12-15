@@ -1,0 +1,8 @@
+The emoji pictures in this folder were drawn from the Noto Color Emoji font
+(https://github.com/googlefonts/noto-emoji), Copyright 2013 Google LLC,
+licensed under the SIL Open Font License, Version 1.1
+(https://openfontlicense.org).
+
+metrics.json says where each picture sits when the emoji is set as text:
+x and y are the top-left corner of the ink, from the text's anchor (centre,
+baseline), and w and h its size, all in ems (1 = the font size).

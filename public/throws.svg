@@ -1,0 +1,56 @@
+<svg xmlns="http://www.w3.org/2000/svg">
+  <!-- Inked move badges. Each can be used independently in chat or on stage. -->
+  <g id="glints" stroke="#14112e" stroke-width="3" fill="#fff9db" stroke-linejoin="round">
+    <path d="M99 5l4 10 10 4-10 4-4 10-4-10-10-4 10-4Z M15 69l3 8 8 3-8 3-3 8-3-8-8-3 8-3Z"/>
+  </g>
+  <symbol id="rock" viewBox="0 0 120 106">
+    <g stroke="#121129" stroke-width="4" stroke-linejoin="round" stroke-linecap="round">
+      <path fill="#797487" d="M10 68l7-25 22-24 30-6 24 11 16 31 3 22-18 14-50 2-24-8Z"/>
+      <path fill="#b6adba" stroke="none" d="M13 68l6-24 21-23 28-6 23 11-17 14-23 5-8 21-11 11Z"/>
+      <path fill="#dfd3cc" stroke="none" d="M20 44l21-22 27-5 12 6-31 10-9 13Z"/>
+      <path fill="#514d67" stroke="none" d="M20 77l32 4 27-5 15-21 1-18 12 19 3 20-17 13-48 2-24-8Z"/>
+      <path fill="none" stroke-width="3" d="M34 26l6 8-6 7 2 8m54 33 2-10 8-5-2-8M51 18l8 6"/>
+      <path fill="#fff9ef" stroke-width="3" d="M34 47l23 2q-1 17-13 14-10-1-10-16Zm26 2 23-3q0 16-12 17-10 0-11-14Z"/>
+      <path stroke-width="6" d="M49 51v4m25-5v4"/>
+      <path fill="none" stroke-width="3" d="M48 73q11 1 22-5m-1-2 3 4"/>
+      <path fill="#9992a7" stroke-width="3" d="M26 95l3-8 9-3 7 10-6 3Zm61-1 5-7 9 1 5 6Z"/>
+    </g>
+    <use href="#glints"/>
+  </symbol>
+  <symbol id="paper" viewBox="0 0 120 106">
+    <g transform="rotate(-10 60 53)" stroke="#131029" stroke-width="4" stroke-linejoin="round" stroke-linecap="round">
+      <path fill="#a89cee" d="M24 14h56l17 22v62H24Z"/>
+      <path fill="#fff7df" d="M28 7h48l21 23v55q-26 11-74 3 10-32 5-81Z"/>
+      <path fill="#ffcb49" d="M76 7v25l21-2Z"/>
+      <path stroke="#a9b6da" stroke-width="3" d="M40 23h21M40 32h16M39 75h34M38 82h24"/>
+      <g fill="white" stroke-width="3"><ellipse cx="50" cy="49" rx="11" ry="12"/><ellipse cx="72" cy="48" rx="11" ry="12"/></g>
+      <path stroke-width="6" d="M55 50v2m13-3v2"/>
+      <path fill="#ff8067" stroke-width="3" d="M53 63q10 1 18-3-3 15-18 3Z"/>
+    </g>
+    <use href="#glints"/>
+  </symbol>
+  <symbol id="scissors" viewBox="0 0 120 106">
+    <g transform="rotate(9 60 53)" stroke="#11102a" stroke-width="4" stroke-linejoin="round">
+      <path fill="#9e9bc5" d="M28 74 83 5Q96 31 42 82Z"/>
+      <path fill="#f0ecff" d="M82 77 29 7Q16 34 68 84Z"/>
+      <path fill="#ada8d8" stroke="none" d="M32 14L73 70 43 41Z"/>
+      <circle cx="56" cy="51" r="7" fill="#ffcd4f"/>
+      <circle cx="34" cy="78" r="19" fill="#ff765f"/>
+      <circle cx="79" cy="78" r="19" fill="#5ef4be"/>
+      <g fill="white" stroke-width="3"><circle cx="34" cy="78" r="11"/><circle cx="79" cy="78" r="11"/></g>
+      <circle cx="39" cy="76" r="3"/><circle cx="74" cy="76" r="3"/>
+      <path stroke-linecap="round" d="M21 63l22 9m24 0 23-10"/>
+    </g>
+    <use href="#glints"/>
+  </symbol>
+  <symbol id="hidden" viewBox="0 0 120 106">
+    <g stroke="#100e2b" stroke-width="4" stroke-linejoin="round" transform="rotate(-10 60 53)">
+      <rect x="26" y="11" width="68" height="84" rx="12" fill="#353155" transform="rotate(22 60 53)"/>
+      <rect x="25" y="9" width="65" height="84" rx="11" fill="currentColor"/>
+      <rect x="31" y="15" width="53" height="72" rx="7" stroke-width="2" fill="none"/>
+      <path d="M42 40q0-15 16-15 16 0 16 14 0 8-8 13-5 3-5 9H50q0-11 8-16 5-3 5-6 0-5-5-5-6 0-6 6Z" fill="#13102a" stroke="none"/>
+      <circle cx="55" cy="71" r="5" fill="#13102a" stroke="none"/>
+    </g>
+    <use href="#glints"/>
+  </symbol>
+</svg>

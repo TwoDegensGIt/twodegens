@@ -1,0 +1,63 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256" role="img" aria-label="TwoDegens">
+  <defs>
+    <style>
+      #header:target ~ .tile { display: none }
+      @media (max-width: 48px) { .detail { display: none } }
+      @media (max-width: 24px) { .fine { display: none } }
+    </style>
+    <g id="key" stroke="#14112e" stroke-width="3.5" stroke-linejoin="round">
+      <path fill="currentColor" fill-rule="evenodd" d="M-5 13a14 14 0 1 1 10 0v24h7v8H5v5h6v8H-5ZM-5.5 0a5.5 5.5 0 1 0 11 0a5.5 5.5 0 1 0-11 0"/>
+      <path class="detail" d="M-10-1Q-9-8-3-9M-2 17v14" fill="none" stroke="#fffdf1" stroke-width="2.7" stroke-linecap="round"/>
+      <path class="fine" d="M-3 54H9v2H-3ZM2 12Q13 8 11-3Q15 7 4 12V35H2Z" fill="#14112e" stroke="none" opacity=".22"/>
+    </g>
+    <path id="glint" d="M0-7Q1-1 7 0Q1 1 0 7Q-1 1-7 0Q-1-1 0-7Z" stroke="#14112e" stroke-width="2" fill="#fffbed"/>
+    <g id="cube" stroke="#14112e" stroke-width="3.4" stroke-linejoin="round">
+      <path d="M-24-9Q-24-13-20-15L-4-24Q0-26 4-24L20-15Q24-13 24-9V9Q24 13 20 15L4 24Q0 26-4 24L-20 15Q-24 13-24 9Z" fill="#ffb189"/>
+      <path d="M-24-10L0 3V25Q-2 25-4 24L-20 15Q-24 13-24 9Z" fill="#ff534e"/>
+      <path d="M0 3L24-10V9Q24 13 20 15L4 24Q2 25 0 25Z" fill="#da2d48"/>
+      <g fill="#14112e" stroke="none" transform="matrix(1 -.54 0 1 0 14)">
+        <ellipse cx="6" cy="-6" rx="2.6" ry="3"/>
+        <ellipse cx="12" cy="0" rx="2.6" ry="3"/>
+        <ellipse cx="18" cy="6" rx="2.6" ry="3"/>
+      </g>
+    </g>
+    <g id="dots" fill="#14112e">
+      <circle cx="-26" r="9"/><circle r="9"/><circle cx="26" r="9"/>
+    </g>
+  </defs>
+
+  <view id="header" viewBox="10 20 236 216"/>
+  <rect class="tile" width="256" height="256" rx="52" fill="#FFD037"/>
+  <g stroke="#14112e" stroke-width="7" stroke-linejoin="round">
+    <rect x="66" y="42" width="171" height="71" rx="33" fill="#fff9e9"/>
+    <rect x="19" y="143" width="171" height="71" rx="33" fill="#c4afff"/>
+    <circle cx="66" cy="77" r="51" fill="#fff9e9"/>
+    <circle cx="190" cy="179" r="51" fill="#fff9e9"/>
+  </g>
+  <g fill="#14112e">
+    <path d="M114 67l13 10-13 10Z"/><path d="M142 169l-13 10 13 10Z"/>
+  </g>
+  <use href="#dots" x="179" y="77.5"/>
+  <use href="#dots" x="77" y="178.5"/>
+
+  <use href="#key" transform="translate(48 61) rotate(-42)" color="#64efb8"/>
+  <use href="#key" transform="translate(84 61) rotate(42) scale(-1 1)" color="#ffbf23"/>
+  <g class="detail"><use href="#glint" x="33" y="83"/><use href="#glint" x="99" y="83"/></g>
+
+  <g transform="translate(208 168) rotate(7) scale(.94)">
+    <use href="#cube"/>
+    <g fill="#14112e">
+      <ellipse cx="-7" cy="-14" rx="3.6" ry="2.6"/><ellipse cx="7" cy="-7" rx="3.6" ry="2.6"/>
+    </g>
+  </g>
+  <g transform="translate(178 189) rotate(-7) scale(1.06)">
+    <use href="#cube"/>
+    <g fill="#14112e">
+      <ellipse cy="-17" rx="3.4" ry="2.3"/><ellipse cy="-5" rx="3.4" ry="2.3"/>
+      <ellipse cx="-10" cy="-11" rx="3.4" ry="2.3"/><ellipse cx="10" cy="-11" rx="3.4" ry="2.3"/>
+      <ellipse cx="-12" cy="7" rx="3.5" ry="4.5" transform="rotate(-23 -12 7)"/>
+    </g>
+    <path class="detail" d="M-19-3l5 3" stroke="#fff9e9" stroke-width="2.6" stroke-linecap="round"/>
+  </g>
+  <g class="detail"><use href="#glint" x="168" y="153"/><use href="#glint" x="215" y="205"/></g>
+</svg>

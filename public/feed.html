@@ -1,0 +1,178 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Feed · TwoDegens</title>
+  <link rel="icon" href="/logo.svg" type="image/svg+xml">
+  <script>document.documentElement.dataset.theme = localStorage.getItem('twodevs.theme') || 'dark';</script>
+  <link rel="preload" as="font" type="font/woff2" href="/fonts/inter.woff2" crossorigin>
+  <link rel="preload" as="font" type="font/woff2" href="/fonts/archivo-black.woff2" crossorigin>
+  <link rel="stylesheet" href="/styles.css">
+</head>
+<body data-page="feed">
+  <header id="nav"></header>
+
+  <main class="feed">
+    <div class="feed-head">
+      <h1><svg class="sticker" aria-hidden="true"><use href="/room-icons.svg#chart"/></svg>Feed</h1>
+      <div class="tabs" role="tablist" id="tabs">
+        <button class="tab on" type="button" data-filter="all">All</button>
+        <button class="tab" type="button" data-filter="split">Split fees</button>
+        <button class="tab" type="button" data-filter="charity">Charity</button>
+        <button class="tab" type="button" data-filter="holders">Holders</button>
+        <button class="tab" type="button" data-filter="stocks">Stock pairs</button>
+      </div>
+      <label class="search">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></g></svg>
+        <input id="search" type="search" placeholder="Search coins" aria-label="Search coins">
+      </label>
+    </div>
+
+    <div class="table-wrap">
+      <table class="table">
+        <thead>
+          <tr>
+            <th>Coin</th>
+            <th class="col-pair">Pair</th>
+            <th class="col-buy">Dev buy</th>
+            <th class="col-fees">Fees</th>
+            <th class="col-devs">Devs</th>
+            <th class="col-age">Launched</th>
+          </tr>
+        </thead>
+        <tbody id="rows"></tbody>
+      </table>
+      <div class="empty-state" id="empty" hidden>
+        <h2 id="emptyTitle">No coins yet</h2>
+        <p id="emptyText">Every coin here was made by two strangers who agreed on everything. Be the first pair.</p>
+        <a class="btn btn-primary" href="/launch" id="emptyCta">Find a co-dev</a>
+      </div>
+    </div>
+  </main>
+
+  <script type="module">
+    import { socialLinks, withLogo } from '/shell.js';
+    import { shortAddress } from '/wallet.js';
+
+    const STOCKS = ['NVDAX', 'TSLAX', 'AAPLX', 'SPYX'];
+    let launches = [];
+    let filter = 'all';
+
+    const $ = (id) => document.getElementById(id);
+
+    function el(tag, cls, text) {
+      const n = document.createElement(tag);
+      if (cls) n.className = cls;
+      if (text !== undefined) n.textContent = text;
+      return n;
+    }
+
+    function ago(t) {
+      const s = Math.max(1, Math.floor((Date.now() - t) / 1000));
+      if (s < 60) return `${s}s ago`;
+      if (s < 3600) return `${Math.floor(s / 60)}m ago`;
+      if (s < 86400) return `${Math.floor(s / 3600)}h ago`;
+      return `${Math.floor(s / 86400)}d ago`;
+    }
+
+    function matches(l) {
+      if (filter === 'split' && l.fees !== 'split') return false;
+      if (filter === 'charity' && !String(l.fees).startsWith('charity:')) return false;
+      if (filter === 'holders' && l.fees !== 'holders') return false;
+      if (filter === 'stocks' && !STOCKS.includes(l.pair)) return false;
+      const q = $('search').value.trim().toLowerCase().replace(/^\$/, '');
+      return !q || l.name.toLowerCase().includes(q) || l.ticker.toLowerCase().includes(q);
+    }
+
+    function render() {
+      const list = launches.filter(matches);
+      const rows = list.map((l) => {
+        const tr = el('tr');
+
+        const coin = el('div', 'coin');
+        const img = el('img');
+        img.src = l.logo;
+        img.alt = '';
+        img.loading = 'lazy';
+        const txt = el('div');
+        const sub = el('span', null, `$${l.ticker}`);
+        const subPair = el('i', 'm-only');
+        subPair.append(document.createTextNode(' · '), withLogo(l.pairLabel, l.pairLogo, 'round'));
+        sub.append(subPair);
+        const title = el('div', 'coin-title');
+        title.append(el('b', null, l.name));
+        if (l.mayhem) title.append(el('span', 'tag mayhem', 'Mayhem'));
+        txt.append(title, sub, socialLinks(l));
+        coin.append(img, txt);
+        const c1 = el('td');
+        c1.append(coin);
+
+        const c2 = el('td', 'col-pair');
+        const pairTag = el('span', 'tag');
+        pairTag.append(withLogo(l.pairLabel, l.pairLogo, 'round'));
+        c2.append(pairTag);
+
+        const c3 = el('td', 'col-buy muted', l.buy ? `${l.buy} SOL` : 'None');
+
+        const fees = () => {
+          if (l.fees === 'split') return el('span', 'tag', 'Split 50/50');
+          if (l.fees === 'holders') return el('span', 'tag', 'To holders');
+          const tag = el('span', 'tag green');
+          tag.append(withLogo(l.feesLabel.replace(/^100% to charity: /, l.charityLogo ? '' : '♥ '), l.charityLogo, 'tile'));
+          tag.title = l.feesLabel;
+          return tag;
+        };
+        const c4 = el('td', 'col-fees');
+        c4.append(fees());
+
+        const c5 = el('td', 'col-devs');
+        c5.append(el('span', 'devs', (l.devs || []).map(shortAddress).join(' + ')));
+
+        // On phones the age cell also carries the fees tag.
+        const c6 = el('td', 'col-age muted');
+        const stack = el('div', 'age');
+        const feesTag = fees();
+        feesTag.classList.add('m-only');
+        stack.append(el('span', null, ago(l.at)), feesTag);
+        c6.append(stack);
+
+        tr.append(c1, c2, c3, c4, c5, c6);
+        return tr;
+      });
+      $('rows').replaceChildren(...rows);
+
+      const none = list.length === 0;
+      $('empty').hidden = !none;
+      document.querySelector('.table thead').hidden = none;
+      const searching = launches.length > 0;
+      $('emptyTitle').textContent = searching ? 'Nothing matches' : 'No coins yet';
+      $('emptyText').textContent = searching
+        ? 'Try another tab or search.'
+        : 'Every coin here was made by two strangers who agreed on everything. Be the first pair.';
+      $('emptyCta').hidden = searching;
+    }
+
+    async function load() {
+      try {
+        launches = await fetch('/api/launches').then((r) => r.json());
+      } catch {
+        /* offline: keep what we have */
+      }
+      render();
+    }
+
+    $('tabs').addEventListener('click', (e) => {
+      const btn = e.target.closest('[data-filter]');
+      if (!btn) return;
+      filter = btn.dataset.filter;
+      document.querySelectorAll('.tab').forEach((t) => t.classList.toggle('on', t === btn));
+      render();
+    });
+    $('search').addEventListener('input', render);
+
+    load();
+    setInterval(load, 10000);
+  </script>
+</body>
+</html>

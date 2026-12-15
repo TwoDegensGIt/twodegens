@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Chats · TwoDegens</title>
+  <link rel="icon" href="/logo.svg" type="image/svg+xml">
+  <script>document.documentElement.dataset.theme = localStorage.getItem('twodevs.theme') || 'dark';</script>
+  <link rel="preload" as="font" type="font/woff2" href="/fonts/inter.woff2" crossorigin>
+  <link rel="preload" as="font" type="font/woff2" href="/fonts/archivo-black.woff2" crossorigin>
+  <link rel="stylesheet" href="/styles.css">
+</head>
+<body data-page="chats">
+  <header id="nav"></header>
+
+  <main class="chats-page">
+    <div class="chats-head">
+      <h1><svg class="sticker" aria-hidden="true"><use href="/room-icons.svg#talk"/></svg>Chats</h1>
+      <div class="tabs" role="tablist" id="tabs">
+        <button class="tab on" type="button" role="tab" data-tab="open">Open <span class="count" id="openCount"></span></button>
+        <button class="tab" type="button" role="tab" data-tab="closed">Closed <span class="count" id="closedCount"></span></button>
+      </div>
+      <a class="btn btn-primary" href="/launch">Find a co-dev</a>
+    </div>
+    <p class="chats-sub">Every coin you launch keeps its chat with your co-dev. A chat closes for good only once you both close it.</p>
+
+    <div class="chat-list" id="list" role="list"></div>
+
+    <div class="empty-state" id="empty" hidden>
+      <div class="screen-icon"><svg class="sticker" aria-hidden="true"><use href="/room-icons.svg#talk"/></svg></div>
+      <h2 id="emptyTitle">No open chats</h2>
+      <p id="emptyText">Launch a coin with another dev and your chat with them lands here.</p>
+      <a class="btn btn-primary" href="/launch">Find a co-dev</a>
+    </div>
+
+    <div class="empty-state" id="connect" hidden>
+      <div class="screen-icon"><svg class="sticker" aria-hidden="true"><use href="/room-icons.svg#purse"/></svg></div>
+      <h2>Connect your wallet</h2>
+      <p>Your chats belong to your wallet. Sign a message to see them. No transaction, no fee.</p>
+      <button class="btn btn-primary" id="connectBtn" type="button">Connect wallet</button>
+    </div>
+  </main>
+
+  <script type="module" src="/chats.js"></script>
+</body>
+</html>
