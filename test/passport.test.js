@@ -65,6 +65,24 @@ test('only completed, distinct free rounds count, with no payment instructions',
   assert.equal(data.quests.filter(q=>q.earned).length,2);
   assert.equal(data.balance,undefined);
 });
+test('claims require completion, survive retries and are scoped to one wallet',t=>{
+  const {db,passport:p,chat,clock,advance}=setup(t);
+  for(const id of ['hello','__proto__','constructor',null,['hello']])assert.equal(p.claim('one',id),null);
+  chat();
+  const earned=clock();
+  assert.equal(p.view('one').quests[0].claimed,null);
+  advance(60);
+  const claimed=clock();
+  assert.equal(p.claim('one','hello').quests[0].claimed,claimed);
+  advance(10);
+  chat();
+  p.choose('one','MX');
+  const saved=createPassport(db,clock).claim('one','hello').quests[0];
+  assert.equal(saved.claimed,claimed);
+  assert.equal(saved.earned,earned);
+  assert.equal(p.view('two').quests[0].claimed,null);
+  assert.equal(p.claim('one','first'),null);
+});
 test('atlas, server and sprite indexes agree on all five regions',()=>{
   const atlas=JSON.parse(readFileSync(new URL('../public/atlas.json',import.meta.url)));
   assert.equal(Object.keys(regions).length,193);

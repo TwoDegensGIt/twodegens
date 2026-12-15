@@ -66,6 +66,17 @@ dialog.passport{width:min(652px,calc(100vw - 24px));max-height:min(88dvh,850px);
 .pp-quests b{font:600 11px 'Geist Mono',monospace;white-space:nowrap;color:var(--text-3)}
 .pp-quests .earned{border-color:#54c8a6;background:#47d4a819}
 .pp-quests .earned b{color:var(--accent-text)}
+.pp-quests footer{min-height:32px}
+.pp-quests progress{min-width:0;flex:1}
+.pp-quests .ready{border-color:var(--gold);background:#ffda6010}
+.pp-quests [data-claim]{cursor:pointer;color:var(--ink);background:var(--gold);font-size:13px;font-family:inherit;font-weight:800;padding:7px 16px;border:2px solid var(--ink);border-radius:10px;box-shadow:0 3px var(--ink)}
+.pp-quests [data-claim]:enabled:hover{transform:translateY(-2px)}
+.pp-quests [data-claim]:disabled{opacity:.65}
+.pp-quests .pp-won:focus{outline:2px solid var(--mint);outline-offset:-2px}
+@media(prefers-reduced-motion:no-preference){
+ .pp-won svg{animation:pp-stamp .55s ease-out}
+ @keyframes pp-stamp{0%{transform:rotate(-16deg) scale(1.8)}40%{transform:rotate(6deg) scale(.85)}70%{transform:scale(1.1)}}
+}
 @media(max-width:1190px){#passportBtn span{display:none}#passportBtn{width:36px;padding:0}.nav .brand{margin-right:5px}}
 @media(min-width:901px) and (max-width:1040px){[data-page=launch] .nav .brand span{display:none}}
 @media(max-width:860px){.nav-right>a.icon-btn{display:none}}
@@ -86,6 +97,8 @@ dialog.passport{width:min(652px,calc(100vw - 24px));max-height:min(88dvh,850px);
  .pp-numbers div{padding:8px 1px}
  .pp-numbers span{font-size:10px}
  .pp-tabs button{font-size:12px}
+ .pp-tabs button[data-tab=Quests]{flex:0 0 auto;padding-inline:7px}
+ .pp-tabs b{white-space:nowrap}
  .pp-grid{grid-template-columns:repeat(auto-fill,minmax(34px,1fr))}
  .nav .brand span{display:none}
 }

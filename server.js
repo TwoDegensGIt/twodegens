@@ -328,6 +328,10 @@ const server = http.createServer(async (req, res) => {
     if (req.method==='GET') return json(res,passport.view(wallet));
     if (req.method!=='POST') return json(res,{error:'Method not allowed'},405);
     const body=await readJson(req);
+    if(body?.claim!==undefined){
+      const updated=passport.claim(wallet,body.claim);
+      return updated ? json(res,updated) : json(res,{error:'Complete this quest first.'},409);
+    }
     const result=passport.choose(wallet,body?.country);
     return result ? json(res,result) : json(res,{error:'Unknown country'},400);
   }

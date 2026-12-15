@@ -29,10 +29,12 @@ const entries=(list)=>list.map(([n,s])=>`<div><strong>${n}</strong><span>${s}</s
 const data=async()=>atlas??=await fetch('/atlas.json').then(r=>r.json());
 function page(){
   const flags=Object.keys(p.flags).sort((a,b)=>p.flags[b]-p.flags[a]);
-  const earned=p.quests.filter(q=>q.earned!==null).length;
+  const earned=p.quests.filter(q=>q.claimed!=null).length;
+  const ready=p.quests.filter(q=>q.earned!=null&&q.claimed==null);
   const nav=dialog.querySelector('.pp-tabs');
   nav.innerHTML=['Flags','Stats','Quests'].map(name=>`<button aria-pressed="${name===tab}" data-tab="${name}">${name}${name==='Quests'?'<b>'+earned+'/'+p.quests.length+'</b>':''}</button>`).join('');
   const pane=$('ppPage');
+  if(ready.length)nav.lastElementChild.querySelector('b').textContent=ready.length+' ready';
   if(tab==='Stats'){
     const year=new Date().getUTCFullYear();
     pane.innerHTML='<div class="pp-stats">'+entries([
@@ -41,8 +43,13 @@ function page(){
       [p.rounds,'Free rounds'],[p.games.length+'/3','Games tried']
     ])+'</div><p>Stats start after five messages from each person in a matched room. Only chat messages count. Commands and bot replies are excluded. Active time counts gaps of up to 90 seconds. Streaks use UTC days.</p>';
   }else if(tab==='Quests'){
-    pane.innerHTML='<p>One-time badges saved to your wallet profile. No purchase or stake required. Token payouts are off.</p><div class="pp-quests">'+p.quests.map(q=>
-      `<article class="${q.earned!==null?'earned':''}">${icon(q.icon)}<div><h4>${q.title}</h4><span>${q.task}</span><footer><progress value="${q.value}" max="${q.target}"></progress><b>${q.earned!==null?'✓ Earned':q.value+' / '+q.target}</b></footer></div></article>`).join('')+'</div>';
+    pane.innerHTML=`<p role="status" id="ppStatus">${earned} of 18 badges claimed. Claims save to your profile. No fees or token payouts.</p><div class="pp-quests">`+
+      p.quests.map(q=>{
+        const state=q.claimed!=null?'earned':q.earned!=null?'ready':'';
+        const action=state==='ready'?`<button type="button" data-claim="${q.id}" aria-label="Claim ${q.title} badge">Claim</button>`
+          :`<b>${state?'✓ Claimed':q.value+' / '+q.target}</b>`;
+        return `<article class="${state}" data-quest="${q.id}">${icon(q.icon)}<div><h4>${q.title}</h4><span>${q.task}</span><footer><progress value="${q.value}" max="${q.target}"></progress>${action}</footer></div></article>`;
+      }).join('')+'</div>';
   }else{
     pane.innerHTML='<p>Send five messages each in one match to collect their flag if they share one. Both rooms count, even when a flag is private.</p>'+
       (flags.length?'<div class="pp-recent">'+flags.map(stamp).join('')+'</div>':'<div class="pp-empty">'+icon('talk')+'Your first stamp starts with a conversation.</div>')+
@@ -69,16 +76,17 @@ function paint(){
     const left=Math.min(330,Math.max(0,x-14)), top=y>32?y-31:y+9;
     $('ppMap').insertAdjacentHTML('beforeend',`<path d="M${x} ${y} L${left+14} ${top+10}" stroke="#ffda60" stroke-width="1.4"/><rect x="${left-2}" y="${top-2}" width="32" height="25" rx="4" fill="#fff9e9"/><svg x="${left}" y="${top}" width="28" height="21" viewBox="${(i%16)*96} ${Math.floor(i/16)*72} 96 72"><image href="/passport-flags.png" width="1536" height="936"/></svg>`);
   }
-  $('ppNumbers').innerHTML=entries([[p.chats,'Chats'],[p.streak,'Day streak'],[p.best,'Best streak'],[p.quests.filter(q=>q.earned!==null).length,'Quests']]);
+  $('ppNumbers').innerHTML=entries([[p.chats,'Chats'],[p.streak,'Day streak'],[p.best,'Best streak'],[p.quests.filter(q=>q.claimed!=null).length,'Badges']]);
   page();
 }
-async function refresh(country){
+async function refresh(country,claim){
   const session=getSession(),id=++revision;
   if(!session && country!==undefined)return dialog.close();
   try{
-    const res=await fetch(session?'/api/passport':'/api/passport/guide',session?{method:country===undefined?'GET':'POST',
+    const body=claim?JSON.stringify({claim}):country===undefined?undefined:JSON.stringify({country});
+    const res=await fetch(session?'/api/passport':'/api/passport/guide',session?{method:body?'POST':'GET',
       headers:{authorization:'Bearer '+session.token,'content-type':'application/json'},
-      body:country===undefined?undefined:JSON.stringify({country})}:{});
+      body}:{});
     if(id!==revision)return;
     if(res.status===401){clearSession();dialog.close();return}
     if(!res.ok)throw Error();
@@ -91,7 +99,17 @@ async function refresh(country){
     }
     if(country!==undefined)$('ppSettings').hidden=true;
     paint();
-  }catch{if(id===revision)$('ppError').textContent='Could not load your passport. Close and reopen to retry.'}
+    if(claim&&tab==='Quests'){
+      const tile=dialog.querySelector('[data-quest="'+claim+'"].earned');
+      if(!tile)throw Error();
+      tile.classList.add('pp-won');
+      tile.tabIndex=-1;tile.focus({preventScroll:true});
+      $('ppStatus').textContent=tile.querySelector('h4').textContent+' claimed! '+$('ppStatus').textContent;
+    }
+  }catch{if(id===revision){
+    $('ppError').textContent=claim?'Could not confirm your badge. Reopen Passport to check.':'Could not load your passport. Close and reopen to retry.';
+    if(claim)scroll.scrollTop=0;
+  }}
 }
 $('ppShare').onclick=async()=>{
   if(!getSession()){
@@ -105,6 +123,17 @@ $('ppShare').onclick=async()=>{
 $('ppSettings').onsubmit=async e=>{e.preventDefault();const b=e.target.querySelector('button');b.disabled=true;await refresh($('ppCountry').value);b.disabled=false};
 $('ppExit').onclick=()=>dialog.close();
 dialog.onclick=e=>{
+  const claim=e.target.closest('[data-claim]');
+  if(claim){
+    const buttons=dialog.querySelectorAll('[data-claim]');
+    buttons.forEach(b=>b.disabled=true);
+    claim.textContent='Saving…';
+    refresh(undefined,claim.dataset.claim).finally(()=>{
+      buttons.forEach(b=>b.disabled=false);
+      claim.textContent='Claim';
+    });
+    return;
+  }
   if(e.target===dialog&&e.clientX<dialog.getBoundingClientRect().left)dialog.close();
   const button=e.target.closest('[data-tab]');
   if(button){tab=button.dataset.tab;page();scroll.scrollTop=0;dialog.querySelector('[aria-pressed="true"]').focus({preventScroll:true})}
@@ -115,9 +144,9 @@ dialog.onclick=e=>{
   }
 };
 window.addEventListener('twodevs:session',()=>{revision++;dialog.close();p=null});
-export async function openPassport(requireWallet){
+export async function openPassport(requireWallet,startTab='Flags'){
   if(requireWallet)connect=requireWallet;
-  tab='Flags';$('ppBody').hidden=true;$('ppSettings').hidden=true;$('ppShare').disabled=true;
+  tab=startTab;$('ppBody').hidden=true;$('ppSettings').hidden=true;$('ppShare').disabled=true;
   $('ppShare').textContent='Share a flag';$('ppError').textContent='Opening passport…';
   if(!dialog.open)dialog.showModal();
   scroll.scrollTop=0;await refresh();
@@ -128,7 +157,7 @@ export function notifyPassport({flag,unlocked}){
   document.getElementById('ppNotice')?.remove();
   const notice=document.createElement('button');
   notice.id='ppNotice';
-  notice.textContent=(flag?label(flag)+' stamp!  ':'')+unlocked.join(' · ');
-  notice.onclick=()=>{notice.remove();openPassport()};
+  notice.textContent=(flag?label(flag)+' stamp!  ':'')+(unlocked.length?'Claim badge · '+unlocked.join(' · '):'');
+  notice.onclick=()=>{notice.remove();openPassport(null,unlocked.length?'Quests':'Flags')};
   document.body.append(notice);clearTimeout(timer);timer=setTimeout(()=>notice.remove(),5200);
 }
